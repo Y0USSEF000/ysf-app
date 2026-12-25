@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>ysf</title>
-<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Thousands of white points on black gather into a turning globe, then form the app name and a spiral galaxy. Touch the points to push them apart; a Start button opens the next page. Particle animation, splash screen, welcome page.">
+<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Thousands of white points on black gather into a turning globe, then form the app name and a spiral galaxy. Touch the points to push them apart; a Start button opens a chat with a personal AI agent that runs on the owner's Claude API key. Particle animation, splash screen, welcome page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- To rename the app: change "ysf" here (title, app title tag, h1) and in manifest.webmanifest -->
 <meta name="apple-mobile-web-app-title" content="ysf">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -22,18 +24,18 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:#000;overflow:hidden;overscroll-behavior:none}
 body{position:relative;color:#fff;font:500 19px/1.4 "Reem Kufi",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-section{position:absolute;inset:auto 0 0;max-width:560px;margin:auto;pointer-events:none;text-align:center;
+#art{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#welcome{position:absolute;inset:auto 0 0;max-width:560px;margin:auto;pointer-events:none;text-align:center;
   padding:0 max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)} /* the points draw the name */
 .flat h1{position:static;width:auto;height:auto;clip-path:none;font-size:96px;line-height:1.3} /* no WebGL */
-h2{margin:0 0 6px;font-size:40px;line-height:1.1;outline:0}
 p{margin:0 0 24px}
 button{pointer-events:auto;width:100%;min-height:58px;border:0;border-radius:29px;background:#fff;color:#000;font:700 20px/1 "Reem Kufi",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 button:active{background:#ccc}
 button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
 [hidden]{display:none!important}
 </style>
+<link rel="stylesheet" href="agent.css">
 </head>
 <body>
 <canvas id="art" aria-hidden="true"></canvas>
@@ -42,11 +44,65 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
   <p id="hello">Hello, Youssef</p>
   <button id="start">Start</button>
 </section>
-<section id="next" hidden>
-  <h2 id="next-title" tabindex="-1">Page two</h2>
-  <p>Nothing here yet.</p>
-  <button id="back">Back</button>
-</section>
+<main id="app" hidden>
+  <div class="screen" id="setup" hidden>
+    <div class="scroll" style="padding-top:calc(24px + env(safe-area-inset-top))">
+      <canvas class="globe" aria-hidden="true"></canvas>
+      <p class="lead">Connect your agent to Claude</p>
+      <ol class="steps">
+        <li>Open <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">your Claude API keys</a> and sign in.</li>
+        <li>Create a key and copy it.</li>
+        <li>Paste it here.</li>
+      </ol>
+      <form id="key-form">
+        <div class="field">
+          <label for="key">Claude API key</label>
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..." required aria-describedby="key-error">
+          <small class="error" id="key-error" role="alert"></small>
+        </div>
+        <button id="connect">Connect</button>
+      </form>
+      <p class="soft" style="margin-top:18px">The key is saved only on this phone and sent only to Claude. Anthropic bills API use separately from a Claude subscription, so set a <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener noreferrer">spending limit</a>.</p>
+    </div>
+  </div>
+  <div class="screen" id="chat" hidden>
+    <header>
+      <button class="icon" id="open-list" type="button" aria-label="Chats and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <h2 id="agent-name"></h2>
+      <button class="icon" id="new-chat" type="button" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </header>
+    <div class="scroll" id="log"></div>
+    <form id="ask">
+      <textarea id="message" rows="1" placeholder="Message" aria-label="Message" dir="auto"></textarea>
+      <button class="icon" id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </form>
+  </div>
+  <div class="screen" id="list" hidden>
+    <header>
+      <button class="icon" id="close-list" type="button" aria-label="Back to chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Chats</h2>
+      <button class="icon" id="open-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4"/></svg></button>
+    </header>
+    <div class="scroll"><div id="chats"></div><p class="soft" id="no-chats">Your chats will show here.</p></div>
+  </div>
+  <div class="screen" id="settings" hidden>
+    <header>
+      <button class="icon" id="close-settings" type="button" aria-label="Back without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Settings</h2><span class="icon"></span>
+    </header>
+    <form class="scroll" id="settings-form">
+      <div class="field"><label for="set-name">Agent's name</label><input id="set-name" maxlength="30" autocomplete="off"></div>
+      <div class="field"><label for="set-about">About you, and how it should help</label><textarea id="set-about" dir="auto" placeholder="For example: my work, my goals, how short the answers should be"></textarea></div>
+      <div class="field"><label for="set-memory">What it remembers</label><textarea id="set-memory" dir="auto" placeholder="Say &quot;remember that...&quot; in a chat and it shows here"></textarea></div>
+      <div class="field"><label for="set-model">Claude model</label><select id="set-model"></select><small>Opus is stronger and costs more. Haiku is the cheapest.</small></div>
+      <div class="field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
+      <p class="error" id="settings-error" role="alert"></p>
+      <button>Save</button>
+      <button class="plain" id="forget" type="button" style="margin-top:12px">Remove the key from this phone</button>
+    </form>
+  </div>
+</main>
+<script src="agent.js"></script>
 <script id="vert" type="x-shader">
 attribute vec3 a, b;      // where the point is now, and where it goes next
 attribute vec4 seed;
@@ -188,7 +244,7 @@ function frame(now) {
   for (const k in set) gl.uniform1f(U[k], set[k]);
   gl.uniform2f(U.view, W, H); gl.uniform2f(U.mid, ...mid); gl.uniform2f(U.touch, ...touch);
   gl.drawArrays(gl.POINTS, 0, COUNT);
-  if (!calm.matches && burst < 1 || burstRun) draw();    // nothing to draw while page two is open
+  if (!calm.matches && burst < 1 || burstRun) draw();    // nothing to draw while the agent is open
 }
 const draw = () => { if (ready) raf ||= requestAnimationFrame(frame); };
 
@@ -199,12 +255,7 @@ function burstTo(goal, done) {
 $('start').onclick = () => {
   if (burstRun) return;
   $('welcome').hidden = true; held = false;
-  burstTo(1, () => { $('next').hidden = false; $('next-title').focus({ preventScroll: true }); });
-};
-$('back').onclick = () => {
-  if (burstRun) return;
-  $('next').hidden = true;
-  burstTo(0, () => { $('welcome').hidden = false; $('start').focus({ preventScroll: true }); });
+  burstTo(1, () => window.openAgent());
 };
 art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });

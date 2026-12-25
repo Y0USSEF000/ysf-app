@@ -1,6 +1,6 @@
 // Network first, so updates show at once; the saved copy is used offline.
-const CACHE = 'ysf-app-v2';
-const FILES = ['./', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png',
+const CACHE = 'ysf-app-v3';
+const FILES = ['./', 'agent.css', 'agent.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png',
   'fonts/reem-kufi-latin-500-normal.woff2', 'fonts/reem-kufi-latin-700-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
