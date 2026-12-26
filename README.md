@@ -4,7 +4,7 @@ A personal web app for iPhone: animated points on black, installable from Safari
 
 No build step. `index.html` holds the opening page, `agent.js` and `agent.css` the AI agent, `sw.js` makes it open offline.
 
-The agent uses Claude's API with a key that is typed in the app and saved on the phone. Never put a key in this repository.
+The agent uses the Gemini or Claude API with a key that is typed in the app and saved on the phone. Never put a key in this repository.
 
 - Rename: change "ysf" in `index.html` (title, app title tag, h1) and `manifest.webmanifest`.
 - Run locally: `python3 -m http.server`, then open http://localhost:8000

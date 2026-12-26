@@ -50,3 +50,7 @@
 #ask textarea{flex:1;min-width:0;max-height:140px;padding:12px 16px;border:1px solid #4a4a4a;border-radius:24px;background:#141414;color:#fff;font:400 17px/1.35 system-ui,sans-serif;resize:none}
 #ask button{flex:none;width:48px;height:48px;min-height:0;background:#fff;color:#000}
 #ask button:disabled{background:#333;color:#8a8a8a}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.pick button{min-height:68px;border:2px solid #4a4a4a;border-radius:16px;background:#141414;color:#fff}
+.pick button[aria-pressed=true]{border-color:#ff5a36}
+.pick small{display:block;margin-top:6px;color:#b5b5b5;font:400 14px/1.2 system-ui,sans-serif}

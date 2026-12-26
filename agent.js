@@ -1,14 +1,18 @@
-// The AI agent: talks to Claude straight from this phone, with the key saved on this phone.
+// The AI agent: talks to Claude or Gemini straight from this phone, with keys saved on this phone.
 // Never write an API key in this file: the repository is public.
 {
 const $ = id => document.getElementById(id);
-const API = 'https://api.anthropic.com/v1/', FIRST_MODEL = 'claude-opus-5-6';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---- saved on the phone ----
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const me = { key: '', name: 'My agent', about: '', memory: '', model: FIRST_MODEL, models: [], web: true, ...read('ysf.agent', {}) };
+const me = { use: 'gemini', ai: {}, name: 'My agent', about: '', memory: '', web: true, ...read('ysf.agent', {}) };
+if (me.key !== undefined) {   // saved by the first version, which knew only Claude
+  if (me.key) { me.ai.claude = { key: me.key, model: me.model, models: me.models }; me.use = 'claude'; }
+  delete me.key; delete me.model; delete me.models;
+}
+const mine = (id = me.use) => me.ai[id] ??= { key: '', model: '', models: [] };
 let chats = read('ysf.chats', []), chat = null, run = null;
 const saveMe = () => write('ysf.agent', me);
 const saveChats = () => { if (!write('ysf.chats', chats)) fail('This phone has no space left for chats. Delete an old one.'); };
@@ -81,27 +85,61 @@ function markdown(box, text) {
   });
 }
 
-// ---- Claude ----
-const headers = key => ({
-  'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21',
-  'anthropic-dangerous-direct-browser-access': 'true',   // lets a web page call the API with the owner's own key
-});
+// ---- the two AIs: how to call each one ----
 class Trouble extends Error { constructor(text, extra = {}) { super(text); Object.assign(this, extra); } }
-async function call(path, key, options = {}) {
+const AIS = {
+  claude: {
+    name: 'Claude', url: 'https://api.anthropic.com/v1/', first: 'claude-opus-5-6',
+    headers: key => ({
+      'x-api-key': key, 'anthropic-version': '2026-10-21',
+      'anthropic-dangerous-direct-browser-access': 'true',   // lets a web page call the API with the owner's own key
+    }),
+    async models(key) {
+      const { data } = await (await call('claude', 'models?limit=100', key)).json();
+      return data.map(m => ({ id: m.id, name: m.display_name || m.id }));
+    },
+    turn: claudeTurn,
+  },
+  gemini: {
+    name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/', first: 'gemini-3.5-flash-lite',
+    headers: key => ({ 'x-goog-api-key': key }),
+    async models(key) {
+      const { models = [] } = await (await call('gemini', 'models?pageSize=1000', key)).json();
+      return models.filter(m => m.supportedGenerationMethods?.includes('generateContent') && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer|omni|research/.test(m.name))
+        .map(m => ({ id: m.name.slice(7), name: m.displayName || m.name.slice(7) }));
+    },
+    turn: geminiTurn,
+  },
+};
+async function call(id, path, key, options = {}) {
+  const ai = AIS[id];
   let res;
-  try { res = await fetch(API + path, { ...options, headers: headers(key) }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Trouble("Couldn't reach Claude. Check your internet and try again."); }
+  try { res = await fetch(ai.url + path, { ...options, headers: { 'content-type': 'application/json', ...ai.headers(key) } }); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Trouble(`Couldn't reach ${ai.name}. Check your internet and try again.`); }
   if (res.ok) return res;
   const said = (await res.json().catch(() => ({}))).error?.message || '';
-  if (res.status === 401) throw new Trouble("Claude didn't accept this key. Check it in Settings, or create a new one.", { badKey: true });
-  if (/credit balance/i.test(said)) throw new Trouble('Your Claude API account has no credit left. Add some in the Claude Console, under Billing.');
-  if (res.status === 429) throw new Trouble('You reached a usage limit. Wait a minute and try again. ' + said);
-  if (res.status >= 500) throw new Trouble('Claude is busy right now. Try again in a moment.');
-  throw new Trouble(said || `Claude answered with error ${res.status}.`, { said });
+  if (res.status === 401 || /API key not valid|API key expired/i.test(said)) throw new Trouble(`${ai.name} didn't accept this key. Create a new one and add it in Settings.`);
+  if (/credit balance/i.test(said)) throw new Trouble('Your Claude API account has no credit left. Add some in the Claude Console, or switch to Gemini in Settings.');
+  if (/not scoped to a workspace/i.test(said)) throw new Trouble('This key works for the whole organization. Create one with a single workspace as its scope.');
+  if (res.status === 429) throw new Trouble(id === 'gemini' ? 'You reached a Gemini limit. Wait a minute and try again. If it continues, choose another model in Settings or wait until tomorrow.' : 'You reached a usage limit. Wait a minute and try again. ' + said);
+  if (res.status >= 500) throw new Trouble(`${ai.name} is busy right now. Try again in a moment.`);
+  throw new Trouble(said || `${ai.name} answered with error ${res.status}.`, { said });
 }
-async function loadModels(key) {
-  const { data } = await (await call('models?limit=100', key)).json();
-  return data.map(m => ({ id: m.id, name: m.display_name || m.id }));
+// Hands over each event of a streamed reply
+async function events(res, take) {
+  const reader = res.body.getReader(), text = new TextDecoder();
+  let rest = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      const lines = (rest + (done ? '\n' : text.decode(value, { stream: true }))).split(/\r?\n/); rest = lines.pop();
+      for (const l of lines) if (l.startsWith('data:')) take(JSON.parse(l.slice(5)));
+      if (done) return;
+    }
+  } catch (e) {
+    if (e.name === 'AbortError' || e instanceof Trouble) throw e;
+    throw new Trouble('The connection was cut. Try again.');
+  }
 }
 
 const REMEMBER = {
@@ -125,9 +163,9 @@ const instructions = () => [
 
 // Reads one streamed reply and rebuilds its blocks exactly, since they go back unchanged if the turn continues
 async function stream(body, signal, on) {
-  const res = await call('messages', me.key, { method: 'POST', signal, body: JSON.stringify({ ...body, stream: true }) });
-  const blocks = [], json = {}, reader = res.body.getReader(), text = new TextDecoder();
-  let rest = '', stop = null, container = null;
+  const res = await call('claude', 'messages', mine().key, { method: 'POST', signal, body: JSON.stringify({ ...body, stream: true }) });
+  const blocks = [], json = {};
+  let stop = null, container = null;
   const take = e => {
     if (e.type === 'message_start') container = e.message.container?.id ?? null;
     else if (e.type === 'content_block_start') { blocks[e.index] = { ...e.content_block }; json[e.index] = ''; on.block?.(blocks[e.index]); }
@@ -145,18 +183,7 @@ async function stream(body, signal, on) {
     } else if (e.type === 'message_delta') { stop = e.delta.stop_reason; container = e.delta.container?.id ?? container; }
     else if (e.type === 'error') throw new Trouble('Claude stopped in the middle. Try again. ' + (e.error?.message || ''));
   };
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      rest += text.decode(value, { stream: true });
-      const lines = rest.split('\n'); rest = lines.pop();
-      for (const l of lines) if (l.startsWith('data:')) take(JSON.parse(l.slice(5)));
-    }
-  } catch (e) {
-    if (e.name === 'AbortError' || e instanceof Trouble) throw e;
-    throw new Trouble('The connection was cut. Try again.');
-  }
+  await events(res, take);
   if (!stop) throw new Trouble('The connection was cut. Try again.');
   return { blocks: blocks.filter(b => b && !(b.type === 'text' && !b.text)), stop, container };
 }
@@ -170,8 +197,8 @@ function history() {
   return out;
 }
 // One turn: keeps going while Claude searches the web or saves to memory
-async function turn(signal, on) {
-  const body = { model: me.model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: [REMEMBER] };
+async function claudeTurn(signal, on) {
+  const body = { model: mine().model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: [REMEMBER] };
   if (me.web) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
   for (let round = 0; round < 8; round++) {
     let r;
@@ -192,6 +219,44 @@ async function turn(signal, on) {
         return { type: 'tool_result', tool_use_id: b.id, content: done.text, ...(done.bad && { is_error: true }) };
       }) });
     }
+    on.next();
+  }
+  throw new Trouble('This took too many steps, so I stopped. Try a smaller question.');
+}
+
+// The same for Gemini. Its free tier has no web search, so it gets only the memory tool.
+async function geminiTurn(signal, on) {
+  const { name, description, input_schema: parameters } = REMEMBER;
+  const body = {
+    systemInstruction: { parts: [{ text: instructions() }] },
+    contents: history().map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
+    tools: [{ functionDeclarations: [{ name, description, parameters }] }],
+  };
+  for (let round = 0; round < 8; round++) {
+    const res = await call('gemini', `models/${encodeURIComponent(mine().model)}:streamGenerateContent?alt=sse`, mine().key, { method: 'POST', signal, body: JSON.stringify(body) });
+    const parts = [];   // sent back exactly as received: they carry Gemini's thought signatures
+    let end = null, blocked = false;
+    await events(res, e => {
+      if (e.error) throw new Trouble('Gemini stopped in the middle. Try again. ' + (e.error.message || ''));
+      if (e.promptFeedback?.blockReason) blocked = true;
+      const c = e.candidates?.[0];
+      for (const p of c?.content?.parts || []) {
+        parts.push(p);
+        if (p.text && !p.thought) on.text(p.text);
+        if (p.functionCall) on.block({ type: 'tool_use' });
+      }
+      end = c?.finishReason || end;
+    });
+    if (blocked || /SAFETY|BLOCKLIST|PROHIBITED|SPII|RECITATION/.test(end)) throw new Trouble('Gemini declined to answer this. Try to ask in another way.');
+    if (!end) throw new Trouble('The connection was cut. Try again.');
+    if (end === 'MAX_TOKENS') { on.text('\n\n(The answer was too long and stops here.)'); return; }
+    if (end !== 'STOP') throw new Trouble('Gemini could not finish this answer. Try again.');
+    const calls = parts.filter(p => p.functionCall).map(p => p.functionCall);
+    if (!calls.length) return;
+    body.contents = [...body.contents, { role: 'model', parts }, { role: 'user', parts: calls.map(f => {
+      const done = f.name === 'remember' ? remember(f.args) : { text: 'Unknown tool.', bad: true };
+      return { functionResponse: { name: f.name, ...(f.id && { id: f.id }), response: done.bad ? { error: done.text } : { result: done.text } } };
+    }) }];
     on.next();
   }
   throw new Trouble('This took too many steps, so I stopped. Try a smaller question.');
@@ -230,7 +295,7 @@ function buttons() {
   $('send').querySelector('path').setAttribute('d', run ? 'M7 7h10v10H7z' : 'M12 19V5M5 12l7-7 7 7');
 }
 async function answer() {
-  const mine = run = new AbortController(), here = chat;
+  const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
   const busy = el('div', { className: 'busy', role: 'status' }, el('canvas', { ariaHidden: 'true' }), state);
@@ -239,19 +304,19 @@ async function answer() {
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };
   let trouble = null;
   try {
-    await turn(mine.signal, {
+    await AIS[me.use].turn(job.signal, {
       text: t => { reply.text += t; state.textContent = 'Writing'; queued ||= requestAnimationFrame(paint); },
       block: b => { if (b.type === 'server_tool_use') state.textContent = 'Searching the web'; if (b.type === 'tool_use') state.textContent = 'Saving to memory'; },
       search: q => { if (q) state.textContent = `Searching: ${q}`; },
       source: c => { if (/^https:\/\//.test(c.url || '') && !reply.sources.some(s => s.url === c.url)) reply.sources.push({ url: c.url, title: c.title || new URL(c.url).hostname }); },
       next: () => { if (reply.text && !/\n\n$/.test(reply.text)) reply.text += '\n\n'; state.textContent = 'Thinking'; },
     });
-    if (!reply.text.trim()) trouble = new Trouble('Claude sent an empty answer.');
+    if (!reply.text.trim()) trouble = new Trouble('The answer came back empty.');
   } catch (e) { if (e.name !== 'AbortError') trouble = e; }
   cancelAnimationFrame(queued);
   reply.text = reply.text.trim();
   if (!trouble && reply.text && chats.includes(here)) { here.messages.push(reply); saveChats(); }
-  if (run !== mine) return;          // another chat was opened meanwhile
+  if (run !== job) return;          // another chat was opened meanwhile
   run = null; busy.remove(); words.remove(); buttons();
   if (trouble) { if (!(trouble instanceof Trouble)) console.error(trouble); fail(trouble instanceof Trouble ? trouble.message : 'Something went wrong in the app. Try again.', true); }
   else if (reply.text) { const stay = atEnd(); log.append(bubble(reply)); if (stay) toEnd(); }
@@ -289,51 +354,82 @@ function listChats() {
 }
 
 // ---- key and settings ----
+let joining = me.use;
+function setup(id) {
+  joining = id;
+  for (const k in AIS) { $('pick-' + k).ariaPressed = String(k === id); $('how-' + k).hidden = k !== id; }
+  $('key-label').textContent = `${AIS[id].name} API key`; $('key').value = ''; $('key-error').textContent = '';
+  $('leave-setup').hidden = !mine().key;
+  show('setup');
+}
+for (const k in AIS) $('pick-' + k).onclick = () => setup(k);
+$('leave-setup').onclick = () => openChat(chats.includes(chat) ? chat : null);
 $('key-form').onsubmit = async e => {
   e.preventDefault();
-  const key = $('key').value.trim(), note = $('key-error'), go = $('connect');
+  const key = $('key').value.trim(), note = $('key-error'), go = $('connect'), id = joining;
   note.textContent = '';
-  if (!key.startsWith('sk-ant-')) { note.textContent = 'A Claude key starts with "sk-ant-". Copy the whole key and paste it again.'; return; }
+  const wrong = key.startsWith('sk-ant-') !== (id === 'claude');
+  if (wrong) { note.textContent = id === 'claude' ? 'A Claude key starts with "sk-ant-". Copy the whole key and paste it again.' : 'This is a Claude key. Choose Claude above, or paste a Gemini key.'; return; }
   go.disabled = true; go.textContent = 'Checking';
   try {
-    me.models = await loadModels(key); me.key = key;
-    if (!me.models.some(m => m.id === me.model)) me.model = (me.models.find(m => m.id === FIRST_MODEL) || me.models[0] || { id: FIRST_MODEL }).id;
-    if (!saveMe()) { me.key = ''; throw new Trouble("This phone couldn't save the key. Turn off private browsing and try again."); }
-    $('key').value = ''; openChat();
+    const models = await AIS[id].models(key), old = me.ai[id], used = me.use;
+    const has = m => models.some(x => x.id === m);
+    me.ai[id] = { key, models, model: has(old?.model) ? old.model : has(AIS[id].first) || !models.length ? AIS[id].first : models[0].id };
+    me.use = id;
+    if (!saveMe()) { me.ai[id] = old; me.use = used; throw new Trouble("This phone couldn't save the key. Turn off private browsing and try again."); }
+    $('key').value = ''; openChat(chats.includes(chat) ? chat : null);
   } catch (err) { note.textContent = err instanceof Trouble ? err.message : "Couldn't check the key. Try again."; }
   go.disabled = false; go.textContent = 'Connect';
 };
+function fillModels() {
+  const id = $('set-ai').value, { model, models } = mine(id), pick = model || AIS[id].first;
+  const known = models.some(m => m.id === pick) ? models : [{ id: pick, name: pick }, ...models];
+  $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === pick })));
+  for (const k in AIS) $('note-' + k).hidden = k !== id;
+  $('web-field').hidden = id !== 'claude'; $('model-field').hidden = $('forget').hidden = !mine(id).key;
+  $('forget').textContent = `Remove the ${AIS[id].name} key from this phone`;
+}
+$('set-ai').onchange = fillModels;
 $('open-settings').onclick = () => {
   $('set-name').value = me.name; $('set-about').value = me.about; $('set-memory').value = me.memory; $('set-web').checked = me.web;
-  const known = me.models.some(m => m.id === me.model) ? me.models : [{ id: me.model, name: me.model }, ...me.models];
-  $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === me.model })));
-  $('forget').textContent = 'Remove the key from this phone'; $('settings-error').textContent = '';
-  show('settings');
+  $('set-ai').value = me.use; $('settings-error').textContent = '';
+  fillModels(); show('settings');
 };
 $('settings-form').onsubmit = e => {
   e.preventDefault();
-  me.name = $('set-name').value.trim() || 'My agent'; me.about = $('set-about').value; me.memory = $('set-memory').value;
-  me.model = $('set-model').value; me.web = $('set-web').checked;
+  const id = $('set-ai').value;
+  me.name = $('set-name').value.trim() || 'My agent'; me.about = $('set-about').value; me.memory = $('set-memory').value; me.web = $('set-web').checked;
+  if (mine(id).key) { me.use = id; mine().model = $('set-model').value; }
   if (!saveMe()) { $('settings-error').textContent = "Couldn't save: this phone has no space left."; return; }
+  if (!mine(id).key) { setup(id); return; }
   listChats(); show('list');
 };
 $('close-settings').onclick = () => { listChats(); show('list'); };
 $('forget').onclick = () => {
   if ($('forget').textContent !== 'Tap again to remove it') { $('forget').textContent = 'Tap again to remove it'; return; }
-  run?.abort(); run = null; me.key = ''; saveMe(); show('setup');
+  const id = $('set-ai').value, other = Object.keys(AIS).find(k => k !== id && mine(k).key);
+  run?.abort(); run = null; mine(id).key = '';
+  if (id === me.use && other) me.use = other;
+  saveMe();
+  if (mine().key) { listChats(); show('list'); } else setup(id);
 };
 
 // iPhone keyboards cover the page instead of shrinking it, so follow the visible part
 const fit = () => {
   const v = visualViewport; if (!v || $('app').hidden) return;
   const typing = innerHeight - v.height > 120, stay = atEnd();
-  $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
+  // Installed on the Home Screen, iOS reports a height that is short by the status bar
+  const full = navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height < 80;
+  $('app').style.setProperty('--vh', (full ? screen.height : v.height) + 'px'); $('app').style.top = v.offsetTop + 'px';
   $('app').classList.toggle('typing', typing); if (stay) toEnd();
 };
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
 
 window.openAgent = () => {
   $('app').hidden = false; fit();
-  if (me.key) { openChat(); loadModels(me.key).then(m => { me.models = m; saveMe(); }).catch(() => {}); } else show('setup');
+  if (!mine().key) { setup(me.use); return; }
+  openChat();
+  const id = me.use;
+  AIS[id].models(mine().key).then(m => { if (m.length) { mine(id).models = m; saveMe(); } }).catch(() => {});
 };
 }

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>ysf</title>
-<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Thousands of white points on black gather into a turning globe, then form the app name and a spiral galaxy. Touch the points to push them apart; a Start button opens a chat with a personal AI agent that runs on the owner's Claude API key. Particle animation, splash screen, welcome page.">
+<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Thousands of white points on black gather into a turning globe, then form the app name and a spiral galaxy. Touch the points to push them apart; a Start button opens a chat with a personal AI agent that runs on the owner's Gemini or Claude API key. Particle animation, splash screen, welcome page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- To rename the app: change "ysf" here (title, app title tag, h1) and in manifest.webmanifest -->
 <meta name="apple-mobile-web-app-title" content="ysf">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.anthropic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,21 +48,37 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
   <div class="screen" id="setup" hidden>
     <div class="scroll" style="padding-top:calc(24px + env(safe-area-inset-top))">
       <canvas class="globe" aria-hidden="true"></canvas>
-      <p class="lead">Connect your agent to Claude</p>
-      <ol class="steps">
-        <li>Open <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">your Claude API keys</a> and sign in.</li>
-        <li>Create a key and copy it.</li>
-        <li>Paste it here.</li>
-      </ol>
+      <p class="lead">Connect your agent</p>
+      <div class="pick" role="group" aria-label="Choose an AI">
+        <button type="button" id="pick-gemini">Gemini<small>Free, with limits</small></button>
+        <button type="button" id="pick-claude">Claude<small>Paid</small></button>
+      </div>
+      <div id="how-gemini">
+        <ol class="steps">
+          <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">your Gemini API keys</a> and sign in with Google.</li>
+          <li>Create a key and copy it.</li>
+          <li>Paste it here.</li>
+        </ol>
+        <p class="soft">On the free plan, Google can use your chats to improve its products. Don't write private or client information.</p>
+      </div>
+      <div id="how-claude" hidden>
+        <ol class="steps">
+          <li>Open <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener noreferrer">your Claude API keys</a> and sign in.</li>
+          <li>Press Create key, then "Somewhere else". Choose one workspace as the scope, and copy the key.</li>
+          <li>Paste it here.</li>
+        </ol>
+        <p class="soft">Your account needs credit. Anthropic bills this separately from a Claude subscription, so set a <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener noreferrer">spending limit</a>.</p>
+      </div>
       <form id="key-form">
         <div class="field">
-          <label for="key">Claude API key</label>
-          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..." required aria-describedby="key-error">
+          <label for="key" id="key-label">API key</label>
+          <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="key-error">
           <small class="error" id="key-error" role="alert"></small>
         </div>
         <button id="connect">Connect</button>
       </form>
-      <p class="soft" style="margin-top:18px">The key is saved only on this phone and sent only to Claude. Anthropic bills API use separately from a Claude subscription, so set a <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener noreferrer">spending limit</a>.</p>
+      <button class="plain" id="leave-setup" type="button" style="margin-top:12px" hidden>Back to chat</button>
+      <p class="soft" style="margin-top:18px">The key is saved only on this phone and sent only to the AI you choose.</p>
     </div>
   </div>
   <div class="screen" id="chat" hidden>
@@ -94,8 +110,11 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
       <div class="field"><label for="set-name">Agent's name</label><input id="set-name" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-about">About you, and how it should help</label><textarea id="set-about" dir="auto" placeholder="For example: my work, my goals, how short the answers should be"></textarea></div>
       <div class="field"><label for="set-memory">What it remembers</label><textarea id="set-memory" dir="auto" placeholder="Say &quot;remember that...&quot; in a chat and it shows here"></textarea></div>
-      <div class="field"><label for="set-model">Claude model</label><select id="set-model"></select><small>Opus is stronger and costs more. Haiku is the cheapest.</small></div>
-      <div class="field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
+      <div class="field"><label for="set-ai">AI</label><select id="set-ai"><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
+        <small id="note-gemini">Free, with daily limits. Google can use free chats to improve its products. It can't search the web here.</small>
+        <small id="note-claude">Paid from your Claude API credit.</small></div>
+      <div class="field" id="model-field"><label for="set-model">Model</label><select id="set-model"></select><small>Smaller models, such as Flash-Lite and Haiku, are cheaper or allow more messages.</small></div>
+      <div class="field" id="web-field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
       <p class="error" id="settings-error" role="alert"></p>
       <button>Save</button>
       <button class="plain" id="forget" type="button" style="margin-top:12px">Remove the key from this phone</button>
