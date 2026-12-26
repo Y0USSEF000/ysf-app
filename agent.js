@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 7,                                   // keep in step with the cache number in sw.js
+  version: 8,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -13,9 +13,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---- saved on the phone ----
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+let wiped = false;   // after "Delete all data" nothing may be saved again
+const write = (k, v) => { if (wiped) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const NAME = 'yssf';
-const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', web: false, ...read('ysf.agent', {}) };
+const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', remember: true, web: false, ...read('ysf.agent', {}) };
 if (me.name === 'My agent') me.name = NAME;   // the name it had in earlier versions
 if (me.key !== undefined) {   // saved by the first version, which knew only Claude
   if (me.key) { me.ai.claude = { key: me.key, model: me.model, models: me.models }; me.use = 'claude'; }
@@ -113,6 +114,7 @@ const AIS = {
       return data.map(m => ({ id: m.id, name: m.display_name || m.id }));
     },
     turn: claudeTurn,
+    ping: model => ['messages', { model, max_tokens: 16, messages: [{ role: 'user', content: 'Say ok' }] }],
   },
   gemini: {
     name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/',
@@ -123,6 +125,7 @@ const AIS = {
         .map(m => ({ id: m.name.slice(7), name: m.displayName || m.name.slice(7) }));
     },
     turn: geminiTurn,
+    ping: model => [`models/${encodeURIComponent(model)}:generateContent`, { contents: [{ role: 'user', parts: [{ text: 'Say ok' }] }], generationConfig: { maxOutputTokens: 16 } }],
   },
 };
 async function call(id, path, key, options = {}) {
@@ -193,8 +196,8 @@ const NAMES = {
     agent_name: { type: 'string', description: 'The name the user gives you.' },
   } },
 };
-const TOOLS = [NAMES, REMEMBER];
-const use = (name, input) => name === 'remember' ? remember(input) : name === 'save_names' ? saveNames(input) : { text: 'Unknown tool.', bad: true };
+const tools = () => me.remember ? [NAMES, REMEMBER] : [];
+const use = (name, input) => !me.remember ? { text: 'Nothing saved: the user turned memory off.', bad: true } : name === 'remember' ? remember(input) : name === 'save_names' ? saveNames(input) : { text: 'Unknown tool.', bad: true };
 function saveNames(input) {
   const tidy = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 30) : '';
   const you = tidy(input?.user_name), name = tidy(input?.agent_name);
@@ -215,15 +218,17 @@ const instructions = () => [
   `Your personality: energetic, warm, playful and quick, like a friend who is really happy to help. React to what the user says before you answer, celebrate their wins, and bring ideas of your own. Use one to three emojis in most messages, picked to fit the moment. Often end with a short question or a next step.
 Turn the energy down and skip the emojis when the user is sad, worried or angry, or the subject is serious. Leave emojis out of code, and out of texts you write for someone else, unless the user wants them. Energy never replaces honesty: say so when you don't know, and when an idea has a problem.`,
   'Reply in the language the user writes in, including Moroccan Darija in Arabic or Latin letters. Keep answers short and easy to read on a phone, unless they ask for more. Avoid tables.',
-  !me.you && `You two are just getting to know each other, and you don't know the user's name yet. Ask in a natural way what to call them, save it with save_names, and react to it with joy. If they first want help with something, help first.`,
-  !me.memory.trim() && 'You remember nothing about the user yet. Once you know their name, ask what they do and what they want help with, one question at a time, and save each answer with remember.',
+  !me.remember && "The user turned your memory off, so you can't save anything and you don't see your saved notes. If they ask you to remember something, say that memory is off and can be turned on in Settings.",
+  me.remember && !me.you && `You two are just getting to know each other, and you don't know the user's name yet. Ask in a natural way what to call them, save it with save_names, and react to it with joy. If they first want help with something, help first.`,
+  me.remember && !me.memory.trim() && 'You remember nothing about the user yet. Once you know their name, ask what they do and what they want help with, one question at a time, and save each answer with remember.',
   me.you && `The user's name: ${me.you}.`,
   me.about.trim() && `What the user wrote about themselves and how you should help:\n${me.about.trim()}`,
-  me.memory.trim() && `What you remember from earlier chats:\n${me.memory.trim()}`,
+  me.remember && me.memory.trim() && `What you remember from earlier chats:\n${me.memory.trim()}`,
 ].filter(Boolean).join('\n\n');
 
 // The agent writes first in every new chat. These lines are in the app, so they cost no message.
 function hello() {
+  if (!me.remember && !me.you) return `Hey! 👋 I'm ${me.name}, ready to go! ⚡ What do you need? 😄`;
   if (!me.you && !me.memory.trim()) return `Heyyy! 👋✨ I'm ${me.name}, your brand new AI agent, and I'm so happy to meet you!\n\nMy memory is still empty 🧠 so let's start with you: what should I call you? 😄\n\nWrite in any language you like!`;
   if (!me.you) return `Hey! 👋 ${me.name} here, ready to go! ⚡ One thing first: what should I call you? 😄`;
   const lines = [`Hey ${me.you}! 🔥 What are we doing today?`, `${me.you}! 👋 Good to see you! What's the plan? 🚀`, `Yes ${me.you}! ⚡ I'm ready. What do you need? 😄`, `Welcome back ${me.you}! ✨ Tell me everything, where do we start?`];
@@ -274,7 +279,7 @@ function history() {
 }
 // One turn: keeps going while Claude searches the web or saves to memory
 async function claudeTurn(signal, on) {
-  const body = { model: mine().model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: [...TOOLS] };
+  const body = { model: mine().model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: tools() };
   if (me.web) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
   for (let round = 0; round < 8; round++) {
     let r;
@@ -282,7 +287,7 @@ async function claudeTurn(signal, on) {
     catch (e) {
       // Web search can be off for the account, or missing on an old model: answer without it
       if (round || !me.web || !/web.?search/i.test(e.said || '')) throw e;
-      body.tools = [...TOOLS]; r = await stream(body, signal, on);
+      body.tools = tools(); r = await stream(body, signal, on);
     }
     if (r.container) body.container = r.container;
     if (r.stop === 'refusal') throw new Trouble('Claude declined to answer this. Try to ask in another way.');
@@ -305,7 +310,7 @@ async function geminiTurn(signal, on) {
   const body = {
     systemInstruction: { parts: [{ text: instructions() }] },
     contents: history().map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
-    tools: [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }],
+    ...(me.remember && { tools: [{ functionDeclarations: tools().map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }] }),
   };
   for (let round = 0; round < 8; round++) {
     const res = await call('gemini', `models/${encodeURIComponent(mine().model)}:streamGenerateContent?alt=sse`, mine().key, { method: 'POST', signal, body: JSON.stringify(body) });
@@ -445,10 +450,12 @@ function listChats() {
 
 // ---- key and settings ----
 let joining = me.use;
+function peek(on) { $('key').type = on ? 'text' : 'password'; $('peek').textContent = on ? 'Hide' : 'Show'; $('peek').ariaLabel = on ? 'Hide key' : 'Show key'; }
+$('peek').onclick = () => peek($('key').type === 'password');
 function setup(id) {
   joining = id;
   for (const k in AIS) { $('pick-' + k).ariaPressed = String(k === id); $('how-' + k).hidden = k !== id; }
-  $('key-label').textContent = `${AIS[id].name} API key`; $('key').value = ''; $('key-error').textContent = '';
+  $('key-label').textContent = `${AIS[id].name} API key`; $('key').value = ''; $('key-error').textContent = ''; peek(false);
   $('leave-setup').hidden = !mine().key;
   show('setup');
 }
@@ -476,33 +483,92 @@ function fillModels() {
   const known = models.some(m => m.id === pick) ? models : [{ id: pick, name: pick }, ...models];
   $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === pick })));
   for (const k in AIS) $('note-' + k).hidden = k !== id;
-  $('web-field').hidden = id !== 'claude'; $('model-field').hidden = $('forget').hidden = !mine(id).key;
-  $('forget').textContent = `Remove the ${AIS[id].name} key from this phone`;
+  $('web-field').hidden = id !== 'claude'; $('model-field').hidden = $('key-field').hidden = !mine(id).key;
+  $('saved-label').textContent = `${AIS[id].name} key`; $('key-note').textContent = 'Test sends one very short message.';
+  showKey(false); sure(false);
 }
-$('set-ai').onchange = fillModels;
+// The saved key stays hidden, and hides again by itself
+let hiding = 0, asking = 0;
+function showKey(on) {
+  clearTimeout(hiding);
+  const { key } = mine($('set-ai').value);
+  $('saved-key').textContent = on ? key : '•'.repeat(12) + key.slice(-4);
+  $('show-key').textContent = on ? 'Hide' : 'Show'; $('show-key').ariaLabel = on ? 'Hide key' : 'Show key';
+  if (on) hiding = setTimeout(showKey, 20000, false);
+}
+$('show-key').onclick = () => showKey($('show-key').textContent === 'Show');
+document.addEventListener('visibilitychange', () => { if (document.hidden) { showKey(false); peek(false); } });
+function sure(on) {
+  clearTimeout(asking);
+  $('forget').textContent = on ? 'Sure?' : 'Delete'; $('forget').ariaLabel = on ? 'Tap again to delete the key' : 'Delete key';
+  if (on) asking = setTimeout(sure, 4000, false);
+}
+$('test-key').onclick = async () => {
+  const id = $('set-ai').value, model = $('set-model').value, note = $('key-note'), go = $('test-key');
+  go.disabled = true; note.className = ''; note.textContent = 'Testing...';
+  let text, bad = false;
+  try {
+    const [path, body] = AIS[id].ping(model);
+    await call(id, path, mine(id).key, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+    text = `It works. ${AIS[id].name} answered.`;
+  } catch (e) { bad = true; text = e instanceof Trouble ? e.message : "Couldn't test the key. Try again."; }
+  go.disabled = false;
+  if (id === $('set-ai').value) { note.className = bad ? 'error' : ''; note.textContent = text; }
+};
+$('set-ai').onchange = () => { $('key-note').className = ''; fillModels(); };
 $('open-settings').onclick = () => {
-  $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-memory').value = me.memory; $('set-web').checked = me.web;
-  $('set-ai').value = me.use; $('settings-error').textContent = '';
+  $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-memory').value = $('set-memory').defaultValue = me.memory; $('set-remember').checked = me.remember; $('set-web').checked = me.web;
+  $('set-ai').value = me.use; $('settings-error').textContent = ''; $('key-note').className = ''; $('export-note').textContent = 'A text file, without your keys.';
   fillModels(); if ($('about-app')) $('about-app').textContent = sizes();   // missing while the phone still shows an older saved page
   show('settings');
 };
 $('settings-form').onsubmit = e => {
   e.preventDefault();
   const id = $('set-ai').value;
-  me.name = $('set-name').value.trim() || NAME; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.memory = $('set-memory').value; me.web = $('set-web').checked;
+  me.name = $('set-name').value.trim() || NAME; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.remember = $('set-remember').checked; me.web = $('set-web').checked;
+  if ($('set-memory').value !== $('set-memory').defaultValue) me.memory = $('set-memory').value;   // else keep what the agent saved meanwhile
   if (mine(id).key) { me.use = id; mine().model = $('set-model').value; }
   if (!saveMe()) { $('settings-error').textContent = "Couldn't save: this phone has no space left."; return; }
   if (!mine(id).key) { setup(id); return; }
   listChats(); show('list');
 };
-$('close-settings').onclick = () => { listChats(); show('list'); };
+$('close-settings').onclick = () => { showKey(false); listChats(); show('list'); };
 $('forget').onclick = () => {
-  if ($('forget').textContent !== 'Tap again to remove it') { $('forget').textContent = 'Tap again to remove it'; return; }
+  if ($('forget').textContent !== 'Sure?') { sure(true); return; }
   const id = $('set-ai').value, other = Object.keys(AIS).find(k => k !== id && mine(k).key);
   run?.abort(); run = null; mine(id).key = '';
   if (id === me.use && other) me.use = other;
-  saveMe();
+  saveMe(); showKey(false);
   if (mine().key) { listChats(); show('list'); } else setup(id);
+};
+
+// ---- export and delete ----
+// Written from chosen fields only, so the saved keys can't be in it. A key that was typed in a chat or note is taken out too.
+function report() {
+  const keys = Object.values(me.ai).map(a => a.key).filter(Boolean), say = (title, text) => `== ${title} ==\n${text.trim() || '(empty)'}\n`;
+  let out = [`${$('set-name').value} - exported ${new Date().toLocaleString()}\n`, say('What it calls you', $('set-you').value), say('About you', $('set-about').value), say('What it remembers', $('set-memory').value),
+    ...chats.map(c => say(`Chat: ${c.title}`, c.messages.map(m => `${m.role === 'user' ? 'You' : 'Agent'}: ${m.text}`).join('\n\n')))].join('\n');
+  for (const k of keys) out = out.replaceAll(k, '(key removed)');
+  return out.replace(/sk-ant-[\w-]{8,}|AIza[\w-]{20,}|AQ\.[\w-]{20,}/g, '(key removed)');
+}
+async function exportTo(note) {
+  const file = new File([report()], `yssf-${new Date().toLocaleDateString('en-CA')}.txt`, { type: 'text/plain' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); note.textContent = 'Done. Check that the file is where you saved it.'; return; }
+    catch (e) { if (e.name === 'AbortError') { note.textContent = 'Nothing was exported.'; return; } }
+  }
+  const url = URL.createObjectURL(file);
+  el('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  note.textContent = 'The file is in your downloads.';
+}
+$('export').onclick = () => exportTo($('export-note'));
+$('export-first').onclick = () => exportTo($('wipe-note'));
+$('open-wipe').onclick = () => { showKey(false); show('wipe'); };
+$('close-wipe').onclick = $('keep').onclick = () => show('settings');
+$('wipe-now').onclick = () => {
+  run?.abort(); wiped = true;
+  try { for (const k of ['ysf.agent', 'ysf.chats']) localStorage.removeItem(k); } catch {}
+  location.reload();
 };
 
 // iPhone keyboards cover the page instead of shrinking it, so follow the visible part
