@@ -86,7 +86,7 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
       <button class="icon" id="open-list" type="button" aria-label="Chats and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <span class="icon"></span>
       <h2 id="agent-name"></h2>
-      <button class="icon" id="share-chat" type="button" aria-label="Share this chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v8h12v-8"/></svg></button>
+      <button class="icon" id="share-chat" type="button" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v8h12v-8"/></svg></button>
       <button class="icon" id="new-chat" type="button" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </header>
     <div class="scroll" id="log"></div>
@@ -148,6 +148,25 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
       <button>Save and start</button>
       <button class="plain" id="skip-intro" type="button" style="margin-top:12px">Not now</button>
     </form>
+  </div>
+  <div class="screen" id="choose" hidden>
+    <header>
+      <button class="icon" id="close-choose" type="button" aria-label="Back to chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Share</h2><span class="icon"></span>
+    </header>
+    <div class="scroll">
+      <div id="two">
+        <div class="field"><button id="pick-one" type="button">Share this chat</button><small>Only the chat you are in now.</small></div>
+        <div class="field"><button class="plain" id="pick-all" type="button">Share all chats</button><small id="how-many"></small></div>
+        <p class="soft">You see the exact text before anything is sent. Your memory, "About you" and keys are never added.</p>
+      </div>
+      <div id="ask-all" role="alert" hidden>
+        <p class="lead">This shares ALL your chats. Continue?</p>
+        <p id="ask-many"></p>
+        <button class="danger-now" id="yes-all" type="button">Yes, show me the text</button>
+        <button class="plain" id="no-all" type="button" style="margin-top:12px">No, go back</button>
+      </div>
+    </div>
   </div>
   <div class="screen" id="share" hidden>
     <header>

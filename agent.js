@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 9,                                   // keep in step with the cache number in sw.js
+  version: 10,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -633,13 +633,23 @@ function everything() {
     ...chats.map(c => '== Chat ==\n' + chatText(c))].join('\n');
 }
 let sharing = null;
+const SAVE = 'To keep a file, press Share, then "Save to Files".';
 function openShare(from, title, what, care, name, text) {
   sharing = { from, name, text };
   $('share-title').textContent = title; $('share-what').textContent = what; $('share-care').textContent = care;
-  $('share-text').textContent = text; $('share-note').textContent = '';
+  $('share-text').textContent = text; $('share-note').textContent = SAVE;
   show('share'); $('share').querySelector('.scroll').scrollTop = 0;
 }
-$('share-chat').onclick = () => openShare('chat', 'Share this chat', 'Only this chat: its title, date and messages.',
+const allChats = () => [`All chats, ${day()}\n`, ...chats.map(c => '== Chat ==\n' + chatText(c))].join('\n');
+const many = () => chats.length === 1 ? '1 chat' : `${chats.length} chats`;
+function askAll(on) { $('two').hidden = on; $('ask-all').hidden = !on; }
+$('share-chat').onclick = () => { askAll(false); $('how-many').textContent = `Every message in ${many()}.`; show('choose'); };
+$('close-choose').onclick = () => $('two').hidden ? askAll(false) : show('chat');
+$('pick-all').onclick = () => { $('ask-many').textContent = `You have ${many()}. Anyone who gets the text can read all of it.`; askAll(true); };
+$('no-all').onclick = () => askAll(false);
+$('yes-all').onclick = () => { askAll(false); openShare('choose', 'Share all chats', `ALL your chats (${chats.length}): titles, dates and messages.`,
+  'Your memory, "About you" and keys are not added. Read the text below first: the messages can still mention private things.', `yssf-all-chats-${day()}.txt`, allChats()); };
+$('pick-one').onclick = () => openShare('choose', 'Share this chat', 'Only this chat: its title, date and messages.',
   'Your other chats, memory, "About you" and keys are not added. Read the text below first: the messages can still mention private things.', `yssf-chat-${day(chat.id)}.txt`, chatText(chat));
 const shareAll = from => openShare(from, 'Export everything', `All your chats (${chats.length}), your name, "About you", "How it should help" and memory.`,
   'This is private. Keep it for yourself. Your keys are not in it.', `yssf-everything-${day()}.txt`, everything());
