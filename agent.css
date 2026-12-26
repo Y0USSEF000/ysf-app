@@ -54,3 +54,7 @@
 .pick button{min-height:68px;border:2px solid #4a4a4a;border-radius:16px;background:#141414;color:#fff}
 .pick button[aria-pressed=true]{border-color:#ff5a36}
 .pick small{display:block;margin-top:6px;color:#b5b5b5;font:400 14px/1.2 system-ui,sans-serif}
+.hello{font-size:19px;animation:arrive .5s cubic-bezier(.2,1.4,.4,1) .15s backwards}
+@keyframes arrive{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.hello{animation:none}}
+@media (max-height:620px){.globe{display:none}}
