@@ -7,8 +7,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // ---- saved on the phone ----
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const NAMELESS = 'My agent';   // until the user gives it a name
-const me = { use: 'gemini', ai: {}, name: NAMELESS, you: '', about: '', memory: '', web: true, ...read('ysf.agent', {}) };
+const NAME = 'yssf';
+const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', web: true, ...read('ysf.agent', {}) };
+if (me.name === 'My agent') me.name = NAME;   // the name it had in earlier versions
 if (me.key !== undefined) {   // saved by the first version, which knew only Claude
   if (me.key) { me.ai.claude = { key: me.key, model: me.model, models: me.models }; me.use = 'claude'; }
   delete me.key; delete me.model; delete me.models;
@@ -175,12 +176,12 @@ function remember(input) {
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
 const instructions = () => [
-  `You are ${me.name === NAMELESS ? 'a personal AI agent who has no name yet' : me.name + ', a personal AI agent'}, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
+  `You are ${me.name}, a personal AI agent, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
   `Your personality: energetic, warm, playful and quick, like a friend who is really happy to help. React to what the user says before you answer, celebrate their wins, and bring ideas of your own. Use one to three emojis in most messages, picked to fit the moment. Often end with a short question or a next step.
 Turn the energy down and skip the emojis when the user is sad, worried or angry, or the subject is serious. Leave emojis out of code, and out of texts you write for someone else, unless the user wants them. Energy never replaces honesty: say so when you don't know, and when an idea has a problem.`,
   'Reply in the language the user writes in, including Moroccan Darija in Arabic or Latin letters. Keep answers short and easy to read on a phone, unless they ask for more. Avoid tables.',
-  (!me.you || me.name === NAMELESS) && `You two are just getting to know each other. Still missing: ${[!me.you && 'what to call the user', me.name === NAMELESS && 'the name the user gives you'].filter(Boolean).join(' and ')}. Ask in a natural way, save each name with save_names, and react to it with joy. If they want you to choose your own name, suggest three. If they first want help with something, help first.`,
-  !me.memory.trim() && 'You remember nothing about the user yet. Once you know the names, ask what they do and what they want help with, one question at a time, and save each answer with remember.',
+  !me.you && `You two are just getting to know each other, and you don't know the user's name yet. Ask in a natural way what to call them, save it with save_names, and react to it with joy. If they first want help with something, help first.`,
+  !me.memory.trim() && 'You remember nothing about the user yet. Once you know their name, ask what they do and what they want help with, one question at a time, and save each answer with remember.',
   me.you && `The user's name: ${me.you}.`,
   me.about.trim() && `What the user wrote about themselves and how you should help:\n${me.about.trim()}`,
   me.memory.trim() && `What you remember from earlier chats:\n${me.memory.trim()}`,
@@ -188,9 +189,8 @@ Turn the energy down and skip the emojis when the user is sad, worried or angry,
 
 // The agent writes first in every new chat. These lines are in the app, so they cost no message.
 function hello() {
-  if (!me.you && me.name === NAMELESS) return "Heyyy! 👋✨ I'm your brand new AI agent, and I'm so happy to meet you!\n\nMy memory is still empty 🧠 so let's start with the basics:\n\n1. What should I call you? 😄\n2. What name will you give me? 🔥\n\nWrite in any language you like!";
+  if (!me.you && !me.memory.trim()) return `Heyyy! 👋✨ I'm ${me.name}, your brand new AI agent, and I'm so happy to meet you!\n\nMy memory is still empty 🧠 so let's start with you: what should I call you? 😄\n\nWrite in any language you like!`;
   if (!me.you) return `Hey! 👋 ${me.name} here, ready to go! ⚡ One thing first: what should I call you? 😄`;
-  if (me.name === NAMELESS) return `Hey ${me.you}! 👋 I still don't have a name 😅 What will you call me? 🔥`;
   const lines = [`Hey ${me.you}! 🔥 What are we doing today?`, `${me.you}! 👋 Good to see you! What's the plan? 🚀`, `Yes ${me.you}! ⚡ I'm ready. What do you need? 😄`, `Welcome back ${me.you}! ✨ Tell me everything, where do we start?`];
   return lines[Math.floor(Math.random() * lines.length)];
 }
@@ -433,7 +433,7 @@ $('open-settings').onclick = () => {
 $('settings-form').onsubmit = e => {
   e.preventDefault();
   const id = $('set-ai').value;
-  me.name = $('set-name').value.trim() || NAMELESS; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.memory = $('set-memory').value; me.web = $('set-web').checked;
+  me.name = $('set-name').value.trim() || NAME; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.memory = $('set-memory').value; me.web = $('set-web').checked;
   if (mine(id).key) { me.use = id; mine().model = $('set-model').value; }
   if (!saveMe()) { $('settings-error').textContent = "Couldn't save: this phone has no space left."; return; }
   if (!mine(id).key) { setup(id); return; }
