@@ -2,17 +2,29 @@
 // Never write an API key in this file: the repository is public.
 {
 const $ = id => document.getElementById(id);
+// Models and limits, all in one place
+const CONFIG = {
+  version: 7,                                   // keep in step with the cache number in sw.js
+  models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
+  historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
+  slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
+};
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---- saved on the phone ----
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const NAME = 'yssf';
-const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', web: true, ...read('ysf.agent', {}) };
+const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', web: false, ...read('ysf.agent', {}) };
 if (me.name === 'My agent') me.name = NAME;   // the name it had in earlier versions
 if (me.key !== undefined) {   // saved by the first version, which knew only Claude
   if (me.key) { me.ai.claude = { key: me.key, model: me.model, models: me.models }; me.use = 'claude'; }
   delete me.key; delete me.model; delete me.models;
+}
+if (!me.costs) {   // once: earlier versions started with an expensive Claude model and web search on
+  me.costs = 1; me.web = false;
+  if (me.ai.claude?.key) me.ai.claude.model = CONFIG.models.claude;
+  write('ysf.agent', me);
 }
 const mine = (id = me.use) => me.ai[id] ??= { key: '', model: '', models: [] };
 let chats = read('ysf.chats', []), chat = null, run = null;
@@ -91,22 +103,22 @@ function markdown(box, text) {
 class Trouble extends Error { constructor(text, extra = {}) { super(text); Object.assign(this, extra); } }
 const AIS = {
   claude: {
-    name: 'Claude', url: 'https://api.anthropic.com/v1/', first: 'claude-opus-5-6',
+    name: 'Claude', url: 'https://api.anthropic.com/v1/',
     headers: key => ({
       'x-api-key': key, 'anthropic-version': '2026-10-21',
       'anthropic-dangerous-direct-browser-access': 'true',   // lets a web page call the API with the owner's own key
     }),
     async models(key) {
-      const { data } = await (await call('claude', 'models?limit=100', key)).json();
+      const { data } = await (await call('claude', 'models?limit=100', key, { signal: AbortSignal.timeout(20000) })).json();
       return data.map(m => ({ id: m.id, name: m.display_name || m.id }));
     },
     turn: claudeTurn,
   },
   gemini: {
-    name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/', first: 'gemini-3.5-flash-lite',
+    name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/',
     headers: key => ({ 'x-goog-api-key': key }),
     async models(key) {
-      const { models = [] } = await (await call('gemini', 'models?pageSize=1000', key)).json();
+      const { models = [] } = await (await call('gemini', 'models?pageSize=1000', key, { signal: AbortSignal.timeout(20000) })).json();
       return models.filter(m => m.supportedGenerationMethods?.includes('generateContent') && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer|omni|research/.test(m.name))
         .map(m => ({ id: m.name.slice(7), name: m.displayName || m.name.slice(7) }));
     },
@@ -117,23 +129,46 @@ async function call(id, path, key, options = {}) {
   const ai = AIS[id];
   let res;
   try { res = await fetch(ai.url + path, { ...options, headers: { 'content-type': 'application/json', ...ai.headers(key) } }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Trouble(`Couldn't reach ${ai.name}. Check your internet and try again.`); }
+  catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new Trouble(navigator.onLine ? `Couldn't reach ${ai.name}. Check your internet and try again.` : "You're offline. Connect to the internet and try again.");
+  }
   if (res.ok) return res;
-  const said = (await res.json().catch(() => ({}))).error?.message || '';
-  if (res.status === 401 || /API key not valid|API key expired/i.test(said)) throw new Trouble(`${ai.name} didn't accept this key. Create a new one and add it in Settings.`);
-  if (/credit balance/i.test(said)) throw new Trouble('Your Claude API account has no credit left. Add some in the Claude Console, or switch to Gemini in Settings.');
-  if (/not scoped to a workspace/i.test(said)) throw new Trouble('This key works for the whole organization. Create one with a single workspace as its scope.');
-  if (res.status === 429) throw new Trouble(id === 'gemini' ? 'You reached a Gemini limit. Wait a minute and try again. If it continues, choose another model in Settings or wait until tomorrow.' : 'You reached a usage limit. Wait a minute and try again. ' + said);
-  if (res.status >= 500) throw new Trouble(`${ai.name} is busy right now. Try again in a moment.`);
-  throw new Trouble(said || `${ai.name} answered with error ${res.status}.`, { said });
+  const error = (await res.json().catch(() => ({}))).error || {}, said = String(error.message || '').replaceAll(key, '(key)');
+  throw new Trouble(explain(id, res.status, said, JSON.stringify(error.details || '')), { said });
+}
+// Turns an error from the AI into words that say what to do
+function explain(id, status, said, details) {
+  const { name } = AIS[id], gemini = id === 'gemini';
+  if (/leaked|key.{0,20}(blocked|disabled)/i.test(said)) return `${name} blocked this key because it may have been seen by others. Delete it, create a new one and add it in Settings.`;
+  if (status === 401 || /API key not valid|API key expired|invalid x-api-key/i.test(said)) return `${name} didn't accept this key. Create a new one and add it in Settings.`;
+  if (/credit balance/i.test(said)) return 'Your Claude API account has no credit left. Add some in the Claude Console, or switch to Gemini in Settings.';
+  if (/not scoped to a workspace/i.test(said)) return 'This key works for the whole organization. Create one with a single workspace as its scope.';
+  if (status === 402) return `Your ${name} account needs a payment before it can answer.`;
+  if (status === 403) return `This key isn't allowed to use ${name}. Create a new key, or check your ${gemini ? 'Google AI Studio' : 'Claude Console'} account.`;
+  if (status === 404) return `${name} doesn't have this model any more. Choose another one in Settings.`;
+  if (status === 429 && gemini) {
+    if (/limit: 0\b/.test(said)) return "This model isn't free for your account. Choose a Flash-Lite model in Settings.";
+    if (/PerDay/i.test(details + said)) return `You used all of today's free messages for this model. They come back at ${reset()}. You can also choose another model in Settings.`;
+    const wait = Math.ceil(+details.match(/"retryDelay":"([\d.]+)s"/)?.[1]);
+    return `Too many messages for now. ${wait ? `Wait ${wait} seconds` : 'Wait a minute'} and try again. If it continues, you may have reached today's limit.`;
+  }
+  if (status === 429) return 'You reached a Claude usage limit. Wait a minute and try again.';
+  if (status >= 500) return `${name} is busy right now. Try again in a moment.`;
+  return said || `${name} answered with error ${status}.`;
+}
+// Gemini's daily limits start again at midnight in California; this gives the phone's own time
+function reset() {
+  const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' }).split(':');
+  return new Date(Date.now() + (1440 - h * 60 - m) * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 // Hands over each event of a streamed reply
-async function events(res, take) {
+async function events(res, on, take) {
   const reader = res.body.getReader(), text = new TextDecoder();
   let rest = '';
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read(); on.alive();
       const lines = (rest + (done ? '\n' : text.decode(value, { stream: true }))).split(/\r?\n/); rest = lines.pop();
       for (const l of lines) if (l.startsWith('data:')) take(JSON.parse(l.slice(5)));
       if (done) return;
@@ -217,15 +252,21 @@ async function stream(body, signal, on) {
     } else if (e.type === 'message_delta') { stop = e.delta.stop_reason; container = e.delta.container?.id ?? container; }
     else if (e.type === 'error') throw new Trouble('Claude stopped in the middle. Try again. ' + (e.error?.message || ''));
   };
-  await events(res, take);
+  await events(res, on, take);
   if (!stop) throw new Trouble('The connection was cut. Try again.');
   return { blocks: blocks.filter(b => b && !(b.type === 'text' && !b.text)), stop, container };
 }
 
+// The chat as it is sent: only the last part, so that long chats stay fast and cheap
 function history() {
+  const all = chat.messages, max = CONFIG.historyMessages, half = max / 2;
+  // Old messages leave in groups, so that the start stays the same for a while and Claude can reuse it
+  let at = all.length > max ? Math.ceil((all.length - max) / half) * half : 0;
+  let size = all.slice(at).reduce((n, m) => n + m.text.length, 0);
+  while (size > CONFIG.historyChars && at < all.length - 1) size -= all[at++].text.length;
   const out = [];
-  if (chat.messages[0]?.role === 'assistant') out.push({ role: 'user', content: '(The user opened a new chat.)' });   // a conversation has to start with the user
-  for (const m of chat.messages) {
+  if (all[at]?.role === 'assistant') out.push({ role: 'user', content: at ? '(Earlier messages are left out.)' : '(The user opened a new chat.)' });   // a conversation has to start with the user
+  for (const m of all.slice(at)) {
     if (out.at(-1)?.role === m.role) out.at(-1).content += '\n\n' + m.text;
     else out.push({ role: m.role, content: m.text });
   }
@@ -270,7 +311,7 @@ async function geminiTurn(signal, on) {
     const res = await call('gemini', `models/${encodeURIComponent(mine().model)}:streamGenerateContent?alt=sse`, mine().key, { method: 'POST', signal, body: JSON.stringify(body) });
     const parts = [];   // sent back exactly as received: they carry Gemini's thought signatures
     let end = null, blocked = false;
-    await events(res, e => {
+    await events(res, on, e => {
       if (e.error) throw new Trouble('Gemini stopped in the middle. Try again. ' + (e.error.message || ''));
       if (e.promptFeedback?.blockReason) blocked = true;
       const c = e.candidates?.[0];
@@ -311,7 +352,12 @@ function bubble(m) {
 }
 function fail(text, again) {
   const p = el('div', { className: 'ai error', role: 'alert' }, el('p', { textContent: text }));
-  if (again) p.append(el('button', { type: 'button', className: 'plain', textContent: 'Try again', onclick: () => { p.remove(); answer(); } }));
+  if (again) p.append(el('button', { type: 'button', className: 'plain', textContent: 'Try again', onclick: () => {
+    if (run) return;
+    p.remove();
+    if (chat.messages.at(-1)?.cut) { chat.messages.pop(); [...log.querySelectorAll('.ai:not(.error)')].at(-1)?.remove(); saveChats(); }   // the new answer replaces the half one
+    answer();
+  } }));
   log.append(p); toEnd();
 }
 function openChat(c) {
@@ -323,6 +369,7 @@ function openChat(c) {
   if (fresh) log.replaceChildren(el('canvas', { className: 'globe', ariaHidden: 'true' }), el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes));
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
+  if (chat.messages.at(-1)?.cut) fail('This answer was cut.', true);
 }
 function buttons() {
   $('send').disabled = !run && !box.value.trim();
@@ -337,9 +384,15 @@ async function answer() {
   log.append(words, busy); spinAll(); toEnd(); buttons();
   let queued = 0;
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };
-  let trouble = null;
+  let trouble = null, quiet = 0, late = false;
+  const alive = () => { if (quiet >= CONFIG.slowAfter) state.textContent = 'Thinking'; quiet = 0; };
+  const clock = setInterval(() => {
+    if (++quiet === CONFIG.slowAfter) state.textContent = 'Still waiting. You can stop and try again';
+    if (quiet === CONFIG.stopAfter) { late = true; job.abort(); }
+  }, 1000);
   try {
     await AIS[me.use].turn(job.signal, {
+      alive,
       text: t => { reply.text += t; state.textContent = 'Writing'; queued ||= requestAnimationFrame(paint); },
       block: b => { if (b.type === 'server_tool_use') state.textContent = 'Searching the web'; if (b.type === 'tool_use') state.textContent = 'Saving to memory'; },
       search: q => { if (q) state.textContent = `Searching: ${q}`; },
@@ -347,15 +400,17 @@ async function answer() {
       next: () => { if (reply.text && !/\n\n$/.test(reply.text)) reply.text += '\n\n'; state.textContent = 'Thinking'; },
     });
     if (!reply.text.trim()) trouble = new Trouble('The answer came back empty.');
-  } catch (e) { if (e.name !== 'AbortError') trouble = e; }
+  } catch (e) { if (late) trouble = new Trouble(`${AIS[me.use].name} didn't answer, so I stopped waiting. Try again.`); else if (e.name !== 'AbortError') trouble = e; }
+  clearInterval(clock);
   cancelAnimationFrame(queued);
   reply.text = reply.text.trim();
-  if (!trouble && reply.text && chats.includes(here)) { here.messages.push(reply); saveChats(); }
+  if (trouble && reply.text) reply.cut = true;
+  if (reply.text && chats.includes(here)) { here.messages.push(reply); saveChats(); }
   if (run !== job) return;          // another chat was opened meanwhile
   run = null; busy.remove(); words.remove(); buttons();
+  if (reply.text) { const stay = atEnd(); log.append(bubble(reply)); if (stay) toEnd(); }
   if (trouble) { if (!(trouble instanceof Trouble)) console.error(trouble); fail(trouble instanceof Trouble ? trouble.message : 'Something went wrong in the app. Try again.', true); }
-  else if (reply.text) { const stay = atEnd(); log.append(bubble(reply)); if (stay) toEnd(); }
-  else fail('Stopped.', true);
+  else if (!reply.text) fail('Stopped.', true);
 }
 function send() {
   if (run) { run.abort(); return; }
@@ -409,7 +464,7 @@ $('key-form').onsubmit = async e => {
   try {
     const models = await AIS[id].models(key), old = me.ai[id], used = me.use;
     const has = m => models.some(x => x.id === m);
-    me.ai[id] = { key, models, model: has(old?.model) ? old.model : has(AIS[id].first) || !models.length ? AIS[id].first : models[0].id };
+    me.ai[id] = { key, models, model: has(old?.model) ? old.model : has(CONFIG.models[id]) || !models.length ? CONFIG.models[id] : models[0].id };
     me.use = id;
     if (!saveMe()) { me.ai[id] = old; me.use = used; throw new Trouble("This phone couldn't save the key. Turn off private browsing and try again."); }
     $('key').value = ''; openChat(chats.includes(chat) ? chat : null);
@@ -417,7 +472,7 @@ $('key-form').onsubmit = async e => {
   go.disabled = false; go.textContent = 'Connect';
 };
 function fillModels() {
-  const id = $('set-ai').value, { model, models } = mine(id), pick = model || AIS[id].first;
+  const id = $('set-ai').value, { model, models } = mine(id), pick = model || CONFIG.models[id];
   const known = models.some(m => m.id === pick) ? models : [{ id: pick, name: pick }, ...models];
   $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === pick })));
   for (const k in AIS) $('note-' + k).hidden = k !== id;
@@ -428,7 +483,8 @@ $('set-ai').onchange = fillModels;
 $('open-settings').onclick = () => {
   $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-memory').value = me.memory; $('set-web').checked = me.web;
   $('set-ai').value = me.use; $('settings-error').textContent = '';
-  fillModels(); show('settings');
+  fillModels(); if ($('about-app')) $('about-app').textContent = sizes();   // missing while the phone still shows an older saved page
+  show('settings');
 };
 $('settings-form').onsubmit = e => {
   e.preventDefault();
@@ -450,18 +506,25 @@ $('forget').onclick = () => {
 };
 
 // iPhone keyboards cover the page instead of shrinking it, so follow the visible part
+const edges = el('div', { id: 'edges' }); document.body.append(edges);   // measures the notch and the bottom bar
+const edge = side => parseFloat(getComputedStyle(edges).getPropertyValue('padding-' + side)) || 0;
 const fit = () => {
   const v = visualViewport; if (!v || $('app').hidden) return;
   const typing = innerHeight - v.height > 120, stay = atEnd();
-  // Installed on the Home Screen, iOS reports a height that is short by the status bar
-  const full = navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height < 80;
-  $('app').style.setProperty('--vh', (full ? screen.height : v.height) + 'px'); $('app').style.top = v.offsetTop + 'px';
-  $('app').classList.toggle('typing', typing); if (stay) toEnd();
+  // Some iOS versions give an installed app less height than the screen and leave a strip below that no app can
+  // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
+  const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
+  $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
+  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); if (stay) toEnd();
 };
+const refit = () => { fit(); setTimeout(fit, 350); };   // iOS reports the new size late
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
+for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(type, refit);
+document.addEventListener('visibilitychange', refit);
+const sizes = () => `Version ${CONFIG.version}. Screen ${screen.width} x ${screen.height}, page ${innerWidth} x ${innerHeight}, visible ${Math.round(visualViewport?.height)}, top ${edge('top')}, bottom ${edge('bottom')}${$('app').classList.contains('strip') ? ', strip' : ''}${navigator.standalone ? ', installed' : ''}`;
 
 window.openAgent = () => {
-  $('app').hidden = false; fit();
+  $('app').hidden = false; refit();
   if (!mine().key) { setup(me.use); return; }
   openChat();
   const id = me.use;

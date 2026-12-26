@@ -58,3 +58,5 @@
 @keyframes arrive{from{opacity:0;transform:translateY(16px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.hello{animation:none}}
 @media (max-height:620px){.globe{display:none}}
+#edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.strip #ask{padding-bottom:20px}
