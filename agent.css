@@ -34,7 +34,8 @@
 .chatrow button.sure{color:#ff9580}
 #log{-webkit-user-select:text;user-select:text}
 .empty{min-height:100%;display:flex;flex-direction:column;justify-content:center;text-align:center}
-.me{width:fit-content;max-width:85%;margin:0 0 18px auto;padding:10px 16px;border-radius:20px;background:#262626;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine{margin-bottom:18px}
+.me{width:fit-content;max-width:85%;margin:0 0 0 auto;padding:10px 16px;border-radius:20px;background:#262626;white-space:pre-wrap;overflow-wrap:anywhere}
 .ai{margin:0 0 24px;overflow-wrap:anywhere}
 .ai h3{margin:18px 0 8px;font-size:19px;line-height:1.3}
 .ai ul,.ai ol{margin:0 0 14px;padding-inline-start:24px}.ai li{margin-bottom:6px}
@@ -69,3 +70,13 @@
 #app .keytext{margin:0 0 10px;overflow-wrap:anywhere;font:16px/1.4 ui-monospace,Menlo,monospace}
 .danger{color:#ff9580}
 .danger-now{background:#c5321a;color:#fff}.danger-now:active{background:#9c2513}
+#share-text{margin:0;padding:14px;border-radius:12px;background:#161616;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+/* What can be done with a message: always there on the last one, after a tap on older ones */
+.mine .tools{display:none;justify-content:flex-end}
+.mine:is(.last,.open) .tools{display:flex}
+.regen{display:none}.ai.last .regen{display:block}
+.running :is(.regen,.edit){display:none}
+.tools button{min-width:44px}
+.editor textarea{display:block;width:100%;min-height:96px;max-height:40vh;padding:12px 16px;border:1px solid #ff5a36;border-radius:20px;background:#141414;color:#fff;font:400 17px/1.4 system-ui,sans-serif;resize:vertical}
+.editor p{margin:8px 0;color:#a8a8a8;font-size:15px}
+.editor{margin-bottom:22px}.editor p.error{color:#ff9580}

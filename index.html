@@ -84,7 +84,9 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
   <div class="screen" id="chat" hidden>
     <header>
       <button class="icon" id="open-list" type="button" aria-label="Chats and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <span class="icon"></span>
       <h2 id="agent-name"></h2>
+      <button class="icon" id="share-chat" type="button" aria-label="Share this chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v8h12v-8"/></svg></button>
       <button class="icon" id="new-chat" type="button" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </header>
     <div class="scroll" id="log"></div>
@@ -103,16 +105,20 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
   </div>
   <div class="screen" id="settings" hidden>
     <header>
-      <button class="icon" id="close-settings" type="button" aria-label="Back without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon" id="close-settings" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2>Settings</h2><span class="icon"></span>
     </header>
     <form class="scroll" id="settings-form">
+      <p class="soft">Changes are saved as you type.</p>
+      <h3>What it knows about you</h3>
       <div class="field"><label for="set-name">Agent's name</label><input id="set-name" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-you">What it calls you</label><input id="set-you" maxlength="30" autocomplete="off"></div>
-      <div class="field"><label for="set-about">About you, and how it should help</label><textarea id="set-about" dir="auto" placeholder="For example: my work, my goals, how short the answers should be"></textarea></div>
-      <div class="field"><div class="switch"><label for="set-remember">Memory</label><input id="set-remember" type="checkbox" role="switch"></div><small>When it's off, the agent saves nothing new and doesn't use the notes below. Your name and "About you" are still used.</small></div>
+      <div class="field"><label for="set-about">About you</label><textarea id="set-about" dir="auto" placeholder="For example: my work, where I live, my goals"></textarea></div>
+      <div class="field"><label for="set-help">How it should help</label><textarea id="set-help" dir="auto" placeholder="For example: short answers, simple words, check my French"></textarea><small>Your name and these two texts are sent to the AI with each message, also when memory is off.</small></div>
+      <div class="field"><div class="switch"><label for="set-remember">Memory</label><input id="set-remember" type="checkbox" role="switch"></div><small>When it's off, the agent saves nothing new and doesn't use the notes below.</small></div>
       <div class="field"><label for="set-memory">What it remembers</label><textarea id="set-memory" dir="auto" placeholder="Say &quot;remember that...&quot; in a chat and it shows here"></textarea><small>You can edit this. It's saved on this phone, and sent to the AI you use with each message while memory is on.</small></div>
-      <div class="field"><label for="set-ai">AI</label><select id="set-ai"><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
+      <h3>AI</h3>
+      <div class="field"><label for="set-ai">Which AI answers</label><select id="set-ai"><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
         <small id="note-gemini">Free, with daily limits. Google can use free chats to improve its products, so don't write passwords or client secrets. It can't search the web here.</small>
         <small id="note-claude">Paid from your Claude API credit. A Claude subscription doesn't pay for this.</small></div>
       <div class="field" id="key-field"><label id="saved-label">Key</label>
@@ -122,13 +128,41 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
       <div class="field" id="model-field"><label for="set-model">Model</label><select id="set-model"></select><small>Smaller models, such as Flash-Lite and Haiku, are cheaper or allow more messages.</small></div>
       <div class="field" id="web-field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
       <p class="error" id="settings-error" role="alert"></p>
-      <button>Save</button>
+      <button id="done">Done</button>
       <h3>Your data</h3>
       <p class="soft">Deleting the app's icon from your iPhone can erase your chats and memory. Export them first.</p>
-      <div class="field"><button class="plain" id="export" type="button">Export memory and chats</button><small id="export-note" role="status">A text file, without your keys.</small></div>
+      <div class="field"><button class="plain" id="export" type="button">Export everything (all chats + memory)</button><small>You see it first. Your keys are never in it. To share one chat, open it and use the share button at the top.</small></div>
       <button class="plain danger" id="open-wipe" type="button">Delete all data</button>
       <p class="soft" id="about-app" style="margin-top:18px"></p>
     </form>
+  </div>
+  <div class="screen" id="intro" hidden>
+    <form class="scroll" id="intro-form" style="padding-top:calc(24px + env(safe-area-inset-top))">
+      <canvas class="globe" aria-hidden="true"></canvas>
+      <p class="lead" id="intro-hi"></p>
+      <p>Tell me about you once, and I'll know it in every chat.</p>
+      <div class="field"><label for="in-you">What should I call you?</label><input id="in-you" maxlength="30" autocomplete="off"></div>
+      <div class="field"><label for="in-about">About you</label><textarea id="in-about" dir="auto" placeholder="For example: my work, where I live, my goals"></textarea></div>
+      <div class="field"><label for="in-help">How should I help?</label><textarea id="in-help" dir="auto" placeholder="For example: short answers, simple words, check my French"></textarea></div>
+      <p class="soft">This is sent to the AI with each message. You can change it any time in Settings.</p>
+      <button>Save and start</button>
+      <button class="plain" id="skip-intro" type="button" style="margin-top:12px">Not now</button>
+    </form>
+  </div>
+  <div class="screen" id="share" hidden>
+    <header>
+      <button class="icon" id="close-share" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="share-title"></h2><span class="icon"></span>
+    </header>
+    <div class="scroll">
+      <p id="share-what"></p>
+      <p class="soft" id="share-care"></p>
+      <button id="share-go" type="button">Share</button>
+      <button class="plain" id="share-copy" type="button" style="margin-top:12px">Copy text</button>
+      <p class="soft" id="share-note" role="status" style="margin-top:12px"></p>
+      <h3>Exactly what will be shared</h3>
+      <pre id="share-text" dir="auto" tabindex="0"></pre>
+    </div>
   </div>
   <div class="screen" id="wipe" hidden>
     <header>
@@ -139,7 +173,7 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
       <p class="lead">Delete everything?</p>
       <p>This erases your chats, memory, names, settings and API keys from this phone. You can't undo it.</p>
       <p class="soft">Your keys still exist in your Google or Claude account. Delete them there too if you don't need them.</p>
-      <div class="field"><button class="plain" id="export-first" type="button">Export first</button><small id="wipe-note" role="status">A text file with your memory and chats, without your keys.</small></div>
+      <div class="field"><button class="plain" id="export-first" type="button">Export everything first</button></div>
       <button class="danger-now" id="wipe-now" type="button">Yes, delete everything</button>
       <button class="plain" id="keep" type="button" style="margin-top:12px">No, keep my data</button>
     </div>

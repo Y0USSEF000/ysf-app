@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 8,                                   // keep in step with the cache number in sw.js
+  version: 9,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -16,7 +16,7 @@ const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ??
 let wiped = false;   // after "Delete all data" nothing may be saved again
 const write = (k, v) => { if (wiped) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const NAME = 'yssf';
-const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', memory: '', remember: true, web: false, ...read('ysf.agent', {}) };
+const me = { use: 'gemini', ai: {}, name: NAME, you: '', about: '', help: '', memory: '', remember: true, web: false, ...read('ysf.agent', {}) };
 if (me.name === 'My agent') me.name = NAME;   // the name it had in earlier versions
 if (me.key !== undefined) {   // saved by the first version, which knew only Claude
   if (me.key) { me.ai.claude = { key: me.key, model: me.model, models: me.models }; me.use = 'claude'; }
@@ -204,13 +204,15 @@ function saveNames(input) {
   if (!you && !name) return { text: 'Nothing saved: no name was given.', bad: true };
   if (you) me.you = you;
   if (name) $('agent-name').textContent = me.name = name;
+  fillAbout();
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
 function remember(input) {
   const note = typeof input?.note === 'string' ? input.note.replace(/\s+/g, ' ').trim() : '';
   if (!note) return { text: 'Nothing saved: the note was empty.', bad: true };
+  if (me.memory.split('\n').includes('- ' + note)) return { text: 'Already saved.' };
   if (me.memory.length + note.length > 6000) return { text: 'Nothing saved: the memory is full. Tell the user to shorten it in Settings.', bad: true };
-  me.memory = (me.memory.trim() + '\n- ' + note).trim();
+  me.memory = (me.memory.trim() + '\n- ' + note).trim(); fillAbout();
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
 const instructions = () => [
@@ -219,25 +221,24 @@ const instructions = () => [
 Turn the energy down and skip the emojis when the user is sad, worried or angry, or the subject is serious. Leave emojis out of code, and out of texts you write for someone else, unless the user wants them. Energy never replaces honesty: say so when you don't know, and when an idea has a problem.`,
   'Reply in the language the user writes in, including Moroccan Darija in Arabic or Latin letters. Keep answers short and easy to read on a phone, unless they ask for more. Avoid tables.',
   !me.remember && "The user turned your memory off, so you can't save anything and you don't see your saved notes. If they ask you to remember something, say that memory is off and can be turned on in Settings.",
-  me.remember && !me.you && `You two are just getting to know each other, and you don't know the user's name yet. Ask in a natural way what to call them, save it with save_names, and react to it with joy. If they first want help with something, help first.`,
-  me.remember && !me.memory.trim() && 'You remember nothing about the user yet. Once you know their name, ask what they do and what they want help with, one question at a time, and save each answer with remember.',
+  me.remember && !me.you && "You don't know the user's name. Don't ask for it: the app already did. If they tell you, save it with save_names.",
+  me.remember && !me.memory.trim() && 'You have no saved notes about the user yet. Save lasting facts they mention with remember, but don\'t question them about themselves.',
   me.you && `The user's name: ${me.you}.`,
-  me.about.trim() && `What the user wrote about themselves and how you should help:\n${me.about.trim()}`,
+  me.about.trim() && `What the user wrote about themselves:\n${me.about.trim()}`,
+  me.help.trim() && `How the user wants you to help:\n${me.help.trim()}`,
   me.remember && me.memory.trim() && `What you remember from earlier chats:\n${me.memory.trim()}`,
 ].filter(Boolean).join('\n\n');
 
 // The agent writes first in every new chat. These lines are in the app, so they cost no message.
 function hello() {
-  if (!me.remember && !me.you) return `Hey! 👋 I'm ${me.name}, ready to go! ⚡ What do you need? 😄`;
-  if (!me.you && !me.memory.trim()) return `Heyyy! 👋✨ I'm ${me.name}, your brand new AI agent, and I'm so happy to meet you!\n\nMy memory is still empty 🧠 so let's start with you: what should I call you? 😄\n\nWrite in any language you like!`;
-  if (!me.you) return `Hey! 👋 ${me.name} here, ready to go! ⚡ One thing first: what should I call you? 😄`;
+  if (!me.you) return `Hey! 👋 I'm ${me.name}, ready to go! ⚡ What do you need? 😄`;
   const lines = [`Hey ${me.you}! 🔥 What are we doing today?`, `${me.you}! 👋 Good to see you! What's the plan? 🚀`, `Yes ${me.you}! ⚡ I'm ready. What do you need? 😄`, `Welcome back ${me.you}! ✨ Tell me everything, where do we start?`];
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
 // Reads one streamed reply and rebuilds its blocks exactly, since they go back unchanged if the turn continues
 async function stream(body, signal, on) {
-  const res = await call('claude', 'messages', mine().key, { method: 'POST', signal, body: JSON.stringify({ ...body, stream: true }) });
+  const res = await call('claude', 'messages', mine('claude').key, { method: 'POST', signal, body: JSON.stringify({ ...body, stream: true }) });
   const blocks = [], json = {};
   let stop = null, container = null;
   const take = e => {
@@ -279,7 +280,7 @@ function history() {
 }
 // One turn: keeps going while Claude searches the web or saves to memory
 async function claudeTurn(signal, on) {
-  const body = { model: mine().model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: tools() };
+  const body = { model: mine('claude').model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), messages: history(), tools: tools() };
   if (me.web) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
   for (let round = 0; round < 8; round++) {
     let r;
@@ -313,7 +314,7 @@ async function geminiTurn(signal, on) {
     ...(me.remember && { tools: [{ functionDeclarations: tools().map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }] }),
   };
   for (let round = 0; round < 8; round++) {
-    const res = await call('gemini', `models/${encodeURIComponent(mine().model)}:streamGenerateContent?alt=sse`, mine().key, { method: 'POST', signal, body: JSON.stringify(body) });
+    const res = await call('gemini', `models/${encodeURIComponent(mine('gemini').model)}:streamGenerateContent?alt=sse`, mine('gemini').key, { method: 'POST', signal, body: JSON.stringify(body) });
     const parts = [];   // sent back exactly as received: they carry Gemini's thought signatures
     let end = null, blocked = false;
     await events(res, on, e => {
@@ -346,22 +347,66 @@ async function geminiTurn(signal, on) {
 const log = $('log'), box = $('message');
 const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 const toEnd = () => { log.scrollTop = log.scrollHeight; };
+const act = (className, text, onclick) => el('button', { type: 'button', className, textContent: text, onclick });
+const copyOf = m => { const b = act('copy', 'Copy', () => navigator.clipboard.writeText(m.text).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = "Couldn't copy"; })); return b; };
 function bubble(m) {
-  if (m.role === 'user') return el('div', { className: 'me', dir: 'auto', textContent: m.text });
+  if (m.role === 'user') {
+    const flip = () => { if (getSelection().isCollapsed) words.ariaExpanded = String(all.classList.toggle('open')); };
+    const words = el('div', { className: 'me', dir: 'auto', textContent: m.text, tabIndex: 0, role: 'button', ariaExpanded: 'false', onclick: flip, onkeydown: e => { if (e.key === 'Enter') flip(); } });
+    const all = el('div', { className: 'mine' }, words, el('div', { className: 'tools' }, act('edit', 'Edit', () => edit(m, all)), copyOf(m)));
+    return all;
+  }
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
-  const copy = el('button', { type: 'button', textContent: 'Copy', onclick: () =>
-    navigator.clipboard.writeText(m.text).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = "Couldn't copy"; }) });
-  tools.append(copy, ...(m.sources || []).map(s => link(s.url, s.title)));
+  tools.append(copyOf(m), act('regen', 'Regenerate', regenerate), ...(m.sources || []).map(s => link(s.url, s.title)));
   return el('div', { className: 'ai' }, words, tools);
 }
-function fail(text, again) {
+// The last message of each side shows all it can do
+function marks() {
+  log.querySelectorAll('.last').forEach(e => e.classList.remove('last'));
+  [...log.querySelectorAll('.mine')].at(-1)?.classList.add('last');
+  if (chat.messages.length > 1 && chat.messages.at(-1).role === 'assistant') [...log.querySelectorAll('.ai:not(.error)')].at(-1)?.classList.add('last');
+}
+function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); toEnd(); }
+const OFFLINE = "You're offline, so nothing was changed. Connect to the internet and try again.";
+function edit(m, all) {
+  if (run) return;
+  const field = el('textarea', { value: m.text, dir: 'auto', ariaLabel: 'Edit your message' });
+  const warn = el('p', { role: 'status' }), save = act('', 'Save and resend', () => {
+    const text = field.value.trim(), after = later();
+    if (run || !text) return;
+    if (!navigator.onLine) { warn.textContent = OFFLINE; return; }
+    if (after > 1 && asked !== after) { asked = after; warn.className = 'error'; warn.textContent = `Are you sure? The ${after} messages after this one will be deleted, and you can't get them back.`; save.textContent = 'Yes, replace them'; return; }
+    const at = chat.messages.indexOf(m);
+    m.text = text; chat.messages.length = at + 1;
+    if (!chat.messages.some((x, i) => i < at && x.role === 'user')) chat.title = titled(text);
+    saveChats(); redraw(); answer();
+  });
+  const later = () => chat.messages.length - 1 - chat.messages.indexOf(m);
+  let asked = 0;
+  save.style.minHeight = '48px';
+  const n = later();
+  warn.textContent = n > 1 ? `The ${n} messages after this one will be replaced by a new answer.` : n ? 'The answer below will be replaced.' : '';
+  const box = el('div', { className: 'editor' }, field, warn, el('div', { className: 'row' }, el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => { box.replaceWith(bubble(m)); marks(); } }), save));
+  all.replaceWith(box); field.focus();
+  const settle = setTimeout(() => box.scrollIntoView({ block: 'nearest' }), 400);   // after the keyboard is open
+  box.onpointerdown = () => clearTimeout(settle);   // never move a button away from under a finger
+}
+// Asks again for the last answer; the old one stays if no new one comes
+function regenerate() {
+  if (run || chat.messages.at(-1)?.role !== 'assistant') return;
+  log.querySelectorAll('.error').forEach(e => e.remove());
+  if (!navigator.onLine) { fail(OFFLINE); return; }
+  const old = chat.messages.pop();
+  redraw(); answer(old);
+}
+function fail(text, again, retry = answer) {
   const p = el('div', { className: 'ai error', role: 'alert' }, el('p', { textContent: text }));
   if (again) p.append(el('button', { type: 'button', className: 'plain', textContent: 'Try again', onclick: () => {
     if (run) return;
     p.remove();
     if (chat.messages.at(-1)?.cut) { chat.messages.pop(); [...log.querySelectorAll('.ai:not(.error)')].at(-1)?.remove(); saveChats(); }   // the new answer replaces the half one
-    answer();
+    retry();
   } }));
   log.append(p); toEnd();
 }
@@ -371,6 +416,8 @@ function openChat(c) {
   $('agent-name').textContent = me.name;
   const fresh = !chats.includes(chat);
   log.replaceChildren(...chat.messages.map(bubble));
+  $('share-chat').style.visibility = fresh ? 'hidden' : '';
+  marks();
   if (fresh) log.replaceChildren(el('canvas', { className: 'globe', ariaHidden: 'true' }), el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes));
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
@@ -378,10 +425,11 @@ function openChat(c) {
 }
 function buttons() {
   $('send').disabled = !run && !box.value.trim();
+  log.classList.toggle('running', !!run);
   $('send').ariaLabel = run ? 'Stop' : 'Send';
   $('send').querySelector('path').setAttribute('d', run ? 'M7 7h10v10H7z' : 'M12 19V5M5 12l7-7 7 7');
 }
-async function answer() {
+async function answer(old) {
   const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
@@ -409,23 +457,25 @@ async function answer() {
   clearInterval(clock);
   cancelAnimationFrame(queued);
   reply.text = reply.text.trim();
+  const back = old && (trouble || !reply.text) && chats.includes(here);
+  if (back) { here.messages.push(old); saveChats(); reply.text = ''; }
   if (trouble && reply.text) reply.cut = true;
   if (reply.text && chats.includes(here)) { here.messages.push(reply); saveChats(); }
   if (run !== job) return;          // another chat was opened meanwhile
   run = null; busy.remove(); words.remove(); buttons();
-  if (reply.text) { const stay = atEnd(); log.append(bubble(reply)); if (stay) toEnd(); }
-  if (trouble) { if (!(trouble instanceof Trouble)) console.error(trouble); fail(trouble instanceof Trouble ? trouble.message : 'Something went wrong in the app. Try again.', true); }
-  else if (!reply.text) fail('Stopped.', true);
+  if (reply.text || back) { const stay = atEnd(); log.append(bubble(back ? old : reply)); marks(); if (stay) toEnd(); }
+  if (trouble) { if (!(trouble instanceof Trouble)) console.error(trouble); fail(trouble instanceof Trouble ? trouble.message : 'Something went wrong in the app. Try again.', true, back ? regenerate : undefined); }
+  else if (!reply.text && !back) fail('Stopped.', true);
 }
 function send() {
   if (run) { run.abort(); return; }
   const text = box.value.trim();
   if (!text) return;
   box.value = ''; grow();
-  if (!chats.includes(chat)) { log.querySelector('.globe')?.remove(); chat.title = text.slice(0, 60); chats.unshift(chat); }
+  if (!chats.includes(chat)) { log.querySelector('.globe')?.remove(); chat.title = titled(text); chats.unshift(chat); $('share-chat').style.visibility = ''; }
   log.querySelectorAll('.error').forEach(e => e.remove());
   const m = { role: 'user', text };
-  chat.messages.push(m); log.append(bubble(m)); saveChats(); answer();
+  chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
 }
 function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 140) + 'px'; buttons(); }
 box.oninput = grow;
@@ -474,7 +524,7 @@ $('key-form').onsubmit = async e => {
     me.ai[id] = { key, models, model: has(old?.model) ? old.model : has(CONFIG.models[id]) || !models.length ? CONFIG.models[id] : models[0].id };
     me.use = id;
     if (!saveMe()) { me.ai[id] = old; me.use = used; throw new Trouble("This phone couldn't save the key. Turn off private browsing and try again."); }
-    $('key').value = ''; openChat(chats.includes(chat) ? chat : null);
+    $('key').value = ''; meet();
   } catch (err) { note.textContent = err instanceof Trouble ? err.message : "Couldn't check the key. Try again."; }
   go.disabled = false; go.textContent = 'Connect';
 };
@@ -483,6 +533,7 @@ function fillModels() {
   const known = models.some(m => m.id === pick) ? models : [{ id: pick, name: pick }, ...models];
   $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === pick })));
   for (const k in AIS) $('note-' + k).hidden = k !== id;
+  $('done').textContent = mine(id).key ? 'Done' : `Add a ${AIS[id].name} key`;
   $('web-field').hidden = id !== 'claude'; $('model-field').hidden = $('key-field').hidden = !mine(id).key;
   $('saved-label').textContent = `${AIS[id].name} key`; $('key-note').textContent = 'Test sends one very short message.';
   showKey(false); sure(false);
@@ -515,24 +566,45 @@ $('test-key').onclick = async () => {
   go.disabled = false;
   if (id === $('set-ai').value) { note.className = bad ? 'error' : ''; note.textContent = text; }
 };
+$('set-model').onchange = () => { mine($('set-ai').value).model = $('set-model').value; saveMe(); };
 $('set-ai').onchange = () => { $('key-note').className = ''; fillModels(); };
+function fillAbout() {
+  $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-help').value = me.help; $('set-memory').value = me.memory;
+}
 $('open-settings').onclick = () => {
-  $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-memory').value = $('set-memory').defaultValue = me.memory; $('set-remember').checked = me.remember; $('set-web').checked = me.web;
-  $('set-ai').value = me.use; $('settings-error').textContent = ''; $('key-note').className = ''; $('export-note').textContent = 'A text file, without your keys.';
+  fillAbout(); $('set-remember').checked = me.remember; $('set-web').checked = me.web;
+  $('set-ai').value = me.use; $('settings-error').textContent = ''; $('key-note').className = '';
   fillModels(); if ($('about-app')) $('about-app').textContent = sizes();   // missing while the phone still shows an older saved page
   show('settings');
+};
+$('settings-form').oninput = () => {
+  const id = $('set-ai').value;
+  me.name = $('set-name').value.trim() || NAME; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.help = $('set-help').value;
+  me.memory = $('set-memory').value; me.remember = $('set-remember').checked; me.web = $('set-web').checked;
+  if (mine(id).key) { me.use = id; }
+  $('settings-error').textContent = saveMe() ? '' : "Couldn't save: this phone has no space left.";
 };
 $('settings-form').onsubmit = e => {
   e.preventDefault();
   const id = $('set-ai').value;
-  me.name = $('set-name').value.trim() || NAME; me.you = $('set-you').value.trim(); me.about = $('set-about').value; me.remember = $('set-remember').checked; me.web = $('set-web').checked;
-  if ($('set-memory').value !== $('set-memory').defaultValue) me.memory = $('set-memory').value;   // else keep what the agent saved meanwhile
-  if (mine(id).key) { me.use = id; mine().model = $('set-model').value; }
-  if (!saveMe()) { $('settings-error').textContent = "Couldn't save: this phone has no space left."; return; }
-  if (!mine(id).key) { setup(id); return; }
-  listChats(); show('list');
+  if (!mine(id).key) setup(id); else $('close-settings').click();
 };
 $('close-settings').onclick = () => { showKey(false); listChats(); show('list'); };
+
+// ---- first meeting: asked once, then only in Settings ----
+function meet() {
+  const next = () => openChat(chats.includes(chat) ? chat : null);
+  if (me.you || me.met) return next();
+  $('intro-hi').textContent = `Heyyy! 👋 I'm ${me.name}`;
+  $('in-you').value = me.you; $('in-about').value = me.about; $('in-help').value = me.help;
+  $('intro-form').onsubmit = e => {
+    e.preventDefault();
+    me.you = $('in-you').value.trim(); me.about = $('in-about').value; me.help = $('in-help').value; me.met = 1;
+    saveMe(); next();
+  };
+  $('skip-intro').onclick = () => { me.met = 1; saveMe(); next(); };
+  show('intro');
+}
 $('forget').onclick = () => {
   if ($('forget').textContent !== 'Sure?') { sure(true); return; }
   const id = $('set-ai').value, other = Object.keys(AIS).find(k => k !== id && mine(k).key);
@@ -542,27 +614,51 @@ $('forget').onclick = () => {
   if (mine().key) { listChats(); show('list'); } else setup(id);
 };
 
-// ---- export and delete ----
-// Written from chosen fields only, so the saved keys can't be in it. A key that was typed in a chat or note is taken out too.
-function report() {
-  const keys = Object.values(me.ai).map(a => a.key).filter(Boolean), say = (title, text) => `== ${title} ==\n${text.trim() || '(empty)'}\n`;
-  let out = [`${$('set-name').value} - exported ${new Date().toLocaleString()}\n`, say('What it calls you', $('set-you').value), say('About you', $('set-about').value), say('What it remembers', $('set-memory').value),
-    ...chats.map(c => say(`Chat: ${c.title}`, c.messages.map(m => `${m.role === 'user' ? 'You' : 'Agent'}: ${m.text}`).join('\n\n')))].join('\n');
-  for (const k of keys) out = out.replaceAll(k, '(key removed)');
-  return out.replace(/sk-ant-[\w-]{8,}|AIza[\w-]{20,}|AQ\.[\w-]{20,}/g, '(key removed)');
+// ---- share one chat, or export everything ----
+// Takes out everything that looks like an API key or token, also one that was typed in a chat
+function clean(text) {
+  for (const { key } of Object.values(me.ai)) if (key) text = text.replaceAll(key, '(key removed)');
+  return text.replace(/sk-[\w-]{16,}|AIza[\w-]{16,}|AQ\.[\w-]{16,}|gh[pousr]_\w{16,}|github_pat_\w{16,}|AKIA[A-Z0-9]{12,}/g, '(key removed)');
 }
-async function exportTo(note) {
-  const file = new File([report()], `yssf-${new Date().toLocaleDateString('en-CA')}.txt`, { type: 'text/plain' });
+const titled = text => clean(text).replace(/\s+/g, ' ').slice(0, 60);   // cleaned first, so that no half key stays
+const day = (time = Date.now()) => new Date(time).toLocaleDateString('en-CA');
+// Only what is in this chat. The agent's hello is left out: the app wrote it, with the user's name from Settings.
+function chatText(c) {
+  const said = c.messages.filter((m, i) => i || m.role === 'user'), first = said.find(m => m.role === 'user');
+  return [`${first ? titled(first.text) : 'Chat'}\n${day(c.id)}`, ...said.map(m => `${m.role === 'user' ? 'Me' : me.name}:\n${clean(m.text)}`)].join('\n\n') + '\n';
+}
+function everything() {
+  const part = (title, text) => `== ${title} ==\n${clean(text).trim() || '(empty)'}\n`;
+  return [`${clean(me.name)}: everything, exported ${new Date().toLocaleString()}\n`, part('What it calls you', me.you), part('About you', me.about), part('How it should help', me.help), part('What it remembers', me.memory),
+    ...chats.map(c => '== Chat ==\n' + chatText(c))].join('\n');
+}
+let sharing = null;
+function openShare(from, title, what, care, name, text) {
+  sharing = { from, name, text };
+  $('share-title').textContent = title; $('share-what').textContent = what; $('share-care').textContent = care;
+  $('share-text').textContent = text; $('share-note').textContent = '';
+  show('share'); $('share').querySelector('.scroll').scrollTop = 0;
+}
+$('share-chat').onclick = () => openShare('chat', 'Share this chat', 'Only this chat: its title, date and messages.',
+  'Your other chats, memory, "About you" and keys are not added. Read the text below first: the messages can still mention private things.', `yssf-chat-${day(chat.id)}.txt`, chatText(chat));
+const shareAll = from => openShare(from, 'Export everything', `All your chats (${chats.length}), your name, "About you", "How it should help" and memory.`,
+  'This is private. Keep it for yourself. Your keys are not in it.', `yssf-everything-${day()}.txt`, everything());
+$('export').onclick = () => shareAll('settings');
+$('export-first').onclick = () => shareAll('wipe');
+$('close-share').onclick = () => show(sharing.from);
+$('share-copy').onclick = () => navigator.clipboard.writeText(sharing.text).then(() => { $('share-note').textContent = 'Copied.'; }, () => { $('share-note').textContent = "Couldn't copy. Press and hold the text below to copy it."; });
+$('share-go').onclick = async () => {
+  const note = $('share-note'), file = new File([sharing.text], sharing.name, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); note.textContent = 'Done. Check that the file is where you saved it.'; return; }
-    catch (e) { if (e.name === 'AbortError') { note.textContent = 'Nothing was exported.'; return; } }
+    try { await navigator.share({ files: [file] }); note.textContent = 'Done.'; return; }
+    catch (e) { if (e.name === 'AbortError') { note.textContent = 'Nothing was shared.'; return; } }
   }
   const url = URL.createObjectURL(file);
   el('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  note.textContent = 'The file is in your downloads.';
-}
-$('export').onclick = () => exportTo($('export-note'));
-$('export-first').onclick = () => exportTo($('wipe-note'));
+  note.textContent = 'The file is in your downloads. You can also use Copy text.';
+};
+
+// ---- delete everything ----
 $('open-wipe').onclick = () => { showKey(false); show('wipe'); };
 $('close-wipe').onclick = $('keep').onclick = () => show('settings');
 $('wipe-now').onclick = () => {
@@ -581,7 +677,7 @@ const fit = () => {
   // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
   const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
   $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
-  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); if (stay) toEnd();
+  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); if (stay && !log.querySelector('.editor')) toEnd();
 };
 const refit = () => { fit(); setTimeout(fit, 350); };   // iOS reports the new size late
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
@@ -592,7 +688,7 @@ const sizes = () => `Version ${CONFIG.version}. Screen ${screen.width} x ${scree
 window.openAgent = () => {
   $('app').hidden = false; refit();
   if (!mine().key) { setup(me.use); return; }
-  openChat();
+  meet();
   const id = me.use;
   AIS[id].models(mine().key).then(m => { if (m.length) { mine(id).models = m; saveMe(); } }).catch(() => {});
 };
