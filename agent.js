@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 17,                                   // keep in step with the cache number in sw.js
+  version: 18,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -44,8 +44,46 @@ function icon(name) {
   svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
   return svg;
 }
-const logo = $('logo').cloneNode(true); logo.removeAttribute('id'); logo.removeAttribute('hidden');   // the drawing in index.html stays hidden
-const specs = () => { const s = icon('chat'); s.setAttribute('class', 'specs'); s.firstChild.setAttribute('href', '#specs'); return s; };
+
+// ---- the glasses made of points, as on the opening page ----
+const moving = new Set();   // the ones on the screen now; nothing is drawn for the others
+let turning = 0;
+const watch = new IntersectionObserver(all => {
+  for (const { target, isIntersecting } of all) if (isIntersecting) moving.add(target); else moving.delete(target);
+  turning ||= requestAnimationFrame(turn);
+});
+function turn(now) {
+  turning = 0;
+  for (const c of moving) c.paint(calm.matches ? 0 : now / 1000);
+  if (moving.size && !calm.matches) turning = requestAnimationFrame(turn);
+}
+function glasses(className, width, count, dot, moves) {   // sizes in CSS pixels
+  const c = el('canvas', { className, ariaHidden: 'true' }), g = c.getContext('2d'), rnd = Math.random;
+  const sharp = Math.min(devicePixelRatio || 1, 3), unit = width * sharp / 176, near = () => (rnd() - .5) * 8;
+  const points = Array.from({ length: count }, (_, i) => {
+    const side = i % 2 ? 1 : -1, part = rnd(), p = { color: rnd() < .45 ? '#f6efe2' : '#dcb157', light: .6 + rnd() * .4 };
+    if (part < .8) return { ...p, side, r: 28 + near(), a: rnd() * Math.PI * 2 };                                  // the round frames
+    if (part < .87) { const t = rnd() * 2 - 1; return { ...p, x: t * 11, y: -13.5 + 6.5 * t * t + near() / 1.3 }; }   // between them
+    if (part < .92) { const t = rnd(); return { ...p, x: side * (65 + t * 10), y: -10 - t * 7 + near() / 1.3 }; }     // the arms
+    const a = 3.2 + rnd() * 1.3, r = 15 + near() / 2; return { ...p, color: '#f6efe2', x: side * 38 + r * Math.cos(a), y: r * Math.sin(a) };   // the shine
+  });
+  c.width = width * sharp; c.height = c.width * 100 / 176; c.style.width = width + 'px';
+  c.paint = t => {   // the points travel around the frames, and the glasses float in a small circle
+    g.clearRect(0, 0, c.width, c.height);
+    const x = 88 + 6 * Math.sin(t * 1.3), y = 50 - 6 * Math.cos(t * 1.3), size = dot * sharp;
+    g.fillStyle = '#000'; g.globalAlpha = 1;   // dark glass
+    for (const side of [-1, 1]) { g.beginPath(); g.arc((x + side * 38) * unit, y * unit, 28 * unit, 0, 7); g.fill(); }
+    for (const p of points) {
+      const a = p.a + t * .5;
+      g.fillStyle = p.color; g.globalAlpha = p.light;
+      g.fillRect((x + (p.r ? p.side * 38 + p.r * Math.cos(a) : p.x)) * unit - size / 2, (y + (p.r ? p.r * Math.sin(a) : p.y)) * unit - size / 2, size, size);
+    }
+  };
+  c.paint(0); if (moves) watch.observe(c);
+  return c;
+}
+const logo = glasses('logo', 124, 1500, 1.1, true);
+const specs = moves => glasses('specs', 50, 560, .9, moves);
 function put(button, text, name) {   // changes the label, and the icon if one is given
   button.querySelector('span').textContent = text;
   if (name) button.querySelector('use').setAttribute('href', '#i-' + name);
@@ -384,7 +422,7 @@ function bubble(m) {
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
   tools.append(copyOf(m), act('regen', 'Regenerate', regenerate, 'again'), ...(m.sources || []).map(s => link(s.url, s.title)));
-  return el('div', { className: 'ai' }, specs(), words, tools);
+  return el('div', { className: 'ai' }, specs(false), words, tools);
 }
 // The last message of each side shows all it can do
 function marks() {
@@ -469,7 +507,7 @@ async function answer(old) {
   const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
-  const busy = el('div', { className: 'busy', role: 'status' }, specs(), state);
+  const busy = el('div', { className: 'busy', role: 'status' }, specs(true), state);
   log.append(words, busy); toEnd(); buttons();
   let queued = 0;
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };

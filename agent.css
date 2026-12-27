@@ -4,17 +4,9 @@
 .i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app button{display:flex;align-items:center;justify-content:center;gap:10px}
 
-/* The logo: gold glasses, big (.logo) and tiny (.specs) */
-.logo,.specs{fill:none;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-.frame{stroke:var(--gold);stroke-width:8}
-.lens{fill:var(--card)}
-.shine{stroke:var(--white);stroke-width:5}
-symbol .frame{stroke-width:3}symbol .shine{stroke-width:1.8}
-.specs{flex:none;width:44px;height:24px}
-.ai>.specs{position:absolute;left:14px;top:-13px}
-.logo{animation:float 3.2s ease-in-out infinite alternate}
-@keyframes float{from{transform:perspective(500px) translateY(3px) rotateY(-16deg) rotate(-2deg)}to{transform:perspective(500px) translateY(-5px) rotateY(16deg) rotate(2deg)}}
-@keyframes nod{from{transform:rotate(-6deg)}to{transform:translateY(-3px) rotate(6deg)}}
+/* The glasses made of points (drawn in agent.js), big (.logo) and tiny (.specs) */
+.logo,.specs{flex:none;display:block}
+.ai>.specs{position:absolute;left:12px;top:-15px}
 
 /* Screens */
 .screen{height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
@@ -100,11 +92,9 @@ symbol .frame{stroke-width:3}symbol .shine{stroke-width:1.8}
 .editor p{margin:8px 0;color:var(--soft);font-size:15px}
 .editor p.error{color:var(--red)}
 .busy{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:16px;margin-bottom:18px}
-.busy .specs{animation:nod .9s ease-in-out infinite alternate}
 
 /* Empty chat */
-.meet{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.meet .logo{flex:none;width:112px}
+.meet{display:flex;align-items:center;gap:10px;margin-bottom:18px}
 #app .hello{position:relative;flex:1;min-width:0;margin:0;padding:14px 16px 0;border-radius:22px;background:var(--card);border:1px solid var(--line);font-size:19px;line-height:1.35}
 .hello::before{content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;margin-top:-7px;background:inherit;border:solid var(--line);border-width:0 0 1px 1px;transform:rotate(45deg)}
 .typing .logo{display:none}.typing .hello::before{display:none}
@@ -128,4 +118,4 @@ symbol .frame{stroke-width:3}symbol .shine{stroke-width:1.8}
 
 #share-text{margin:0;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
 #edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-@media (prefers-reduced-motion:reduce){.logo,.logo *,#app *,#app ::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){#app *,#app ::after{animation:none!important;transition:none!important}}

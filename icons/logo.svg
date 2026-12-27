@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -58 200 200">
+  <style>path,circle{fill:none;stroke-linecap:round}.frame{stroke:#dcb157;stroke-width:9}.lens{fill:#14110b}.shine{stroke:#f6efe2;stroke-width:5}</style>
+  <path fill="#000" style="fill:#000" d="M-20-58h200v200H-20z"/>
+  <path class="frame" d="M69 35q11-13 22 0M15 32L5 25M145 32l10-7"/>
+  <circle class="frame lens" cx="42" cy="42" r="28"/><circle class="frame lens" cx="118" cy="42" r="28"/>
+  <path class="shine" d="M27 42q1-13 13-16M103 42q1-13 13-16"/>
+</svg>
