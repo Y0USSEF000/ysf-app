@@ -10,4 +10,5 @@ The agent uses the Gemini or Claude API with a key that is typed in the app and 
 - Run locally: `python3 -m http.server`, then open http://localhost:8000
 - Add or rename a file: update the list in `sw.js` and raise the cache number.
 - After any change: raise the cache number in `sw.js` and `version` in `agent.js`.
+- Modes (instructions and examples): `MODES` in `agent.js`.
 - Models and limits: `CONFIG` at the top of `agent.js`.

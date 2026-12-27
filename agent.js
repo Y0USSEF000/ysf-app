@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 10,                                   // keep in step with the cache number in sw.js
+  version: 11,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -215,6 +215,43 @@ function remember(input) {
   me.memory = (me.memory.trim() + '\n- ' + note).trim(); fillAbout();
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
+// The five modes. "how" is sent to the AI, "about" and "tries" show in an empty chat.
+const MODES = {
+  chat: {
+    name: 'Chat', about: 'Your everyday assistant.',
+    tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?'],
+    how: "Be the user's everyday assistant. Give short, simple answers.",
+  },
+  code: {
+    name: 'Code', about: 'Finds bugs first, then gives short fixes.',
+    tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?'],
+    how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
+1. The bugs and risks, the worst first. Say so if you find none.
+2. The fix: only the lines that change, in a code block, with where they go.
+3. How to test it, in one to three short steps.
+Choose the simplest solution that works, without extra libraries or structure. Never say that you ran or tested the code. If code you need is missing, ask for it.`,
+  },
+  freelance: {
+    name: 'Freelance', about: 'Client messages and offers in French, Arabic or English.',
+    tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine'],
+    how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
+Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
+Never invent names, prices, dates, past work or results. Put a clear gap in square brackets instead, such as [client name] or [price], in the language of the text.
+For a question about freelancing, answer normally.`,
+  },
+  study: {
+    name: 'Study', about: 'Explains step by step, then asks you a question.',
+    tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox'],
+    how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
+When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
+  },
+  ideas: {
+    name: 'Ideas', about: 'A few strong ideas, and the best one.',
+    tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio'],
+    how: `Give three to five strong and different ideas, each in one or two sentences. Then say which one is best and why, with its biggest risk. End with one small first step that the user can do today. Prefer ideas that one person can do with little money. Never invent numbers or proof.`,
+  },
+};
+const modeOf = c => MODES[c?.mode] || MODES.chat;
 const instructions = () => [
   `You are ${me.name}, a personal AI agent, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
   `Your personality: energetic, warm, playful and quick, like a friend who is really happy to help. React to what the user says before you answer, celebrate their wins, and bring ideas of your own. Use one to three emojis in most messages, picked to fit the moment. Often end with a short question or a next step.
@@ -224,6 +261,7 @@ Turn the energy down and skip the emojis when the user is sad, worried or angry,
   me.remember && !me.you && "You don't know the user's name. Don't ask for it: the app already did. If they tell you, save it with save_names.",
   me.remember && !me.memory.trim() && 'You have no saved notes about the user yet. Save lasting facts they mention with remember, but don\'t question them about themselves.',
   me.you && `The user's name: ${me.you}.`,
+  `You are in ${modeOf(chat).name} mode now. ${modeOf(chat).how}\nWhere this differs from your personality or from your earlier answers in this chat, follow the mode. What the user wrote about how to help them comes first.`,
   me.about.trim() && `What the user wrote about themselves:\n${me.about.trim()}`,
   me.help.trim() && `How the user wants you to help:\n${me.help.trim()}`,
   me.remember && me.memory.trim() && `What you remember from earlier chats:\n${me.memory.trim()}`,
@@ -368,6 +406,17 @@ function marks() {
   if (chat.messages.length > 1 && chat.messages.at(-1).role === 'assistant') [...log.querySelectorAll('.ai:not(.error)')].at(-1)?.classList.add('last');
 }
 function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); toEnd(); }
+// The mode belongs to the chat, and counts for the next answers
+function showMode() {
+  const mode = modeOf(chat), tries = log.querySelector('.tries');
+  for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
+  tries?.replaceChildren(el('p', { className: 'soft', textContent: `${mode.name}: ${mode.about}` }), ...mode.tries.map(text => el('button', { type: 'button', dir: 'auto', textContent: text.trim(), onclick: () => {
+    box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
+  } })));
+}
+$('modes').append(...Object.entries(MODES).map(([id, mode]) => el('button', { type: 'button', value: id, textContent: mode.name,
+  onmousedown: e => e.preventDefault(),   // the keyboard stays open
+  onclick: () => { chat.mode = id; if (chats.includes(chat)) saveChats(); showMode(); } })));
 const OFFLINE = "You're offline, so nothing was changed. Connect to the internet and try again.";
 function edit(m, all) {
   if (run) return;
@@ -412,13 +461,14 @@ function fail(text, again, retry = answer) {
 }
 function openChat(c) {
   run?.abort(); run = null;
-  chat = c || { id: Date.now(), title: '', messages: [{ role: 'assistant', text: hello() }] };
+  chat = c || { id: Date.now(), title: '', mode: 'chat', messages: [{ role: 'assistant', text: hello() }] };
   $('agent-name').textContent = me.name;
   const fresh = !chats.includes(chat);
   log.replaceChildren(...chat.messages.map(bubble));
   $('share-chat').style.visibility = fresh ? 'hidden' : '';
   marks();
-  if (fresh) log.replaceChildren(el('canvas', { className: 'globe', ariaHidden: 'true' }), el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes));
+  if (fresh) log.replaceChildren(el('canvas', { className: 'globe', ariaHidden: 'true' }), el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes), el('div', { className: 'tries' }));
+  showMode();
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
   if (chat.messages.at(-1)?.cut) fail('This answer was cut.', true);
@@ -472,7 +522,7 @@ function send() {
   const text = box.value.trim();
   if (!text) return;
   box.value = ''; grow();
-  if (!chats.includes(chat)) { log.querySelector('.globe')?.remove(); chat.title = titled(text); chats.unshift(chat); $('share-chat').style.visibility = ''; }
+  if (!chats.includes(chat)) { log.querySelectorAll('.globe, .tries').forEach(e => e.remove()); chat.title = titled(text); chats.unshift(chat); $('share-chat').style.visibility = ''; }
   log.querySelectorAll('.error').forEach(e => e.remove());
   const m = { role: 'user', text };
   chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
@@ -493,7 +543,7 @@ function listChats() {
       if (c === chat) { run?.abort(); run = null; }
       chats = chats.filter(x => x !== c); saveChats(); listChats();
     } });
-    return el('div', { className: 'chatrow' }, el('button', { type: 'button', dir: 'auto', textContent: c.title, onclick: () => c === chat && run ? show('chat') : openChat(c) }), del);
+    return el('div', { className: 'chatrow' }, el('button', { type: 'button', dir: 'auto', onclick: () => c === chat && run ? show('chat') : openChat(c) }, c.title, el('small', { textContent: modeOf(c).name })), del);
   }));
   $('no-chats').hidden = chats.length > 0;
 }
@@ -625,7 +675,7 @@ const day = (time = Date.now()) => new Date(time).toLocaleDateString('en-CA');
 // Only what is in this chat. The agent's hello is left out: the app wrote it, with the user's name from Settings.
 function chatText(c) {
   const said = c.messages.filter((m, i) => i || m.role === 'user'), first = said.find(m => m.role === 'user');
-  return [`${first ? titled(first.text) : 'Chat'}\n${day(c.id)}`, ...said.map(m => `${m.role === 'user' ? 'Me' : me.name}:\n${clean(m.text)}`)].join('\n\n') + '\n';
+  return [`${first ? titled(first.text) : 'Chat'}\n${day(c.id)}\nMode: ${modeOf(c).name}`, ...said.map(m => `${m.role === 'user' ? 'Me' : me.name}:\n${clean(m.text)}`)].join('\n\n') + '\n';
 }
 function everything() {
   const part = (title, text) => `== ${title} ==\n${clean(text).trim() || '(empty)'}\n`;
@@ -687,7 +737,7 @@ const fit = () => {
   // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
   const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
   $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
-  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); if (stay && !log.querySelector('.editor')) toEnd();
+  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); $('app').classList.toggle('low', v.height < 260); if (stay && !log.querySelector('.editor')) toEnd();
 };
 const refit = () => { fit(); setTimeout(fit, 350); };   // iOS reports the new size late
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
