@@ -112,7 +112,7 @@ function burstTo(goal, done) {
 $('start').onclick = () => {
   if (burstRun) return;
   $('welcome').hidden = true; held = false;
-  burstTo(1, () => window.openAgent());
+  burstTo(1, () => window.openHub());
 };
 art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });

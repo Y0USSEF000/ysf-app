@@ -126,4 +126,4 @@
 #share-text{margin:0;padding:16px;border:1px solid transparent;border-radius:24px;background:var(--glass);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
 #edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 @media (prefers-reduced-motion:reduce){#app *,#app ::after{animation:none!important;transition:none!important}}
-@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}}
+@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}.screen header{gap:5px;padding-inline:8px}#app .icon{min-width:51px;padding:0 2px}#chat header h2{padding-inline:0;font-size:23px}}

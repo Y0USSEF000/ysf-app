@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 20,                                   // keep in step with the cache number in sw.js
+  version: 21,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -770,8 +770,18 @@ for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addE
 document.addEventListener('visibilitychange', refit);
 const sizes = () => `Version ${CONFIG.version}. Screen ${screen.width} x ${screen.height}, page ${innerWidth} x ${innerHeight}, visible ${Math.round(visualViewport?.height)}, top ${edge('top')}, bottom ${edge('bottom')}${$('app').classList.contains('strip') ? ', strip' : ''}${navigator.standalone ? ', installed' : ''}`;
 
+// The cards page (hub.js) opens and leaves the chat. Leaving only hides it: the open chat, the typed text and a
+// running answer stay as they are.
+let started = false, place = null;
+window.leaveAgent = () => {
+  document.activeElement?.blur(); showKey(false); peek(false);
+  place = atEnd() ? null : log.scrollTop;
+  $('app').hidden = true;
+};
 window.openAgent = () => {
   $('app').hidden = false; refit();
+  if (started) { if (place === null) toEnd(); else log.scrollTop = place; return; }
+  started = true;
   if (!mine().key) { setup(me.use); return; }
   meet();
   const id = me.use;

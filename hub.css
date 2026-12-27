@@ -1,0 +1,13 @@
+/* The cards page. Colors are at the top of index.html */
+#hub{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;background:var(--back);
+  padding:calc(36px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#hub>*{max-width:560px;margin-inline:auto}
+#hub h2{margin-block:0 24px;font-size:32px;line-height:1.15}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#cards button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:190px;padding:18px 16px;border:1px solid transparent;border-radius:30px;background:var(--glass);box-shadow:0 0 22px #7c3aed59;text-align:start}
+#cards .i{width:56px;height:56px;margin-bottom:auto;padding:13px;border-radius:28px;background:var(--main);stroke-width:1.8}
+#cards b{font-size:22px;line-height:1.15}
+#cards span{color:var(--soft);font:400 16px/1.35 system-ui,sans-serif}
+#cards [data-id=new]{border:2px dashed #7665c4;background:#0c0824cc;box-shadow:none}
+#cards [data-id=new] .i{background:#1d1248;color:var(--violet)}
+#hub-note{margin-top:20px;font:400 17px/1.45 system-ui,sans-serif;text-align:center}
