@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 18,                                   // keep in step with the cache number in sw.js
+  version: 19,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -61,17 +61,17 @@ function glasses(className, width, count, dot, moves) {   // sizes in CSS pixels
   const c = el('canvas', { className, ariaHidden: 'true' }), g = c.getContext('2d'), rnd = Math.random;
   const sharp = Math.min(devicePixelRatio || 1, 3), unit = width * sharp / 176, near = () => (rnd() - .5) * 8;
   const points = Array.from({ length: count }, (_, i) => {
-    const side = i % 2 ? 1 : -1, part = rnd(), p = { color: rnd() < .45 ? '#f6efe2' : '#dcb157', light: .6 + rnd() * .4 };
+    const side = i % 2 ? 1 : -1, part = rnd(), p = { color: ['#f1ecff', '#f1ecff', '#a47bff', '#a47bff', '#6f7dff'][rnd() * 5 | 0], light: .6 + rnd() * .4 };
     if (part < .8) return { ...p, side, r: 28 + near(), a: rnd() * Math.PI * 2 };                                  // the round frames
     if (part < .87) { const t = rnd() * 2 - 1; return { ...p, x: t * 11, y: -13.5 + 6.5 * t * t + near() / 1.3 }; }   // between them
     if (part < .92) { const t = rnd(); return { ...p, x: side * (65 + t * 10), y: -10 - t * 7 + near() / 1.3 }; }     // the arms
-    const a = 3.2 + rnd() * 1.3, r = 15 + near() / 2; return { ...p, color: '#f6efe2', x: side * 38 + r * Math.cos(a), y: r * Math.sin(a) };   // the shine
+    const a = 3.2 + rnd() * 1.3, r = 15 + near() / 2; return { ...p, color: '#ffffff', x: side * 38 + r * Math.cos(a), y: r * Math.sin(a) };   // the shine
   });
   c.width = width * sharp; c.height = c.width * 100 / 176; c.style.width = width + 'px';
   c.paint = t => {   // the points travel around the frames, and the glasses float in a small circle
     g.clearRect(0, 0, c.width, c.height);
     const x = 88 + 6 * Math.sin(t * 1.3), y = 50 - 6 * Math.cos(t * 1.3), size = dot * sharp;
-    g.fillStyle = '#000'; g.globalAlpha = 1;   // dark glass
+    g.fillStyle = '#070414'; g.globalAlpha = 1;   // dark glass
     for (const side of [-1, 1]) { g.beginPath(); g.arc((x + side * 38) * unit, y * unit, 28 * unit, 0, 7); g.fill(); }
     for (const p of points) {
       const a = p.a + t * .5;
@@ -82,7 +82,7 @@ function glasses(className, width, count, dot, moves) {   // sizes in CSS pixels
   c.paint(0); if (moves) watch.observe(c);
   return c;
 }
-const logo = glasses('logo', 124, 1500, 1.1, true);
+const logo = glasses('logo', innerWidth < 360 ? 100 : 124, 1500, 1.1, true);
 const specs = moves => glasses('specs', 50, 560, .9, moves);
 function put(button, text, name) {   // changes the label, and the icon if one is given
   button.querySelector('span').textContent = text;
@@ -244,12 +244,12 @@ function remember(input) {
 const MODES = {
   chat: {
     name: 'Chat', about: "Anything you want, I'm here.",
-    tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?'],
+    tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?', 'Translate this to French: ', 'Give me 3 easy dinner ideas'],
     how: "Be the user's everyday assistant. Give short, simple answers.",
   },
   code: {
     name: 'Code', about: 'I look for the bugs first, then give you a short fix.',
-    tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?'],
+    tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?', 'Make my website load faster', 'Write a simple menu page for a café'],
     how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
 1. The bugs and risks, the worst first. Say so if you find none.
 2. The fix: only the lines that change, in a code block, with where they go.
@@ -258,7 +258,7 @@ Choose the simplest solution that works, without extra libraries or structure. N
   },
   freelance: {
     name: 'Freelance', about: 'I write to your clients in French, Arabic or English.',
-    tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine'],
+    tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine', 'Reply to a client who pays late', 'What should I ask a new client before I start?'],
     how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
 Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
 Never invent names, prices, dates, past work or results. Put a clear gap in square brackets instead, such as [client name] or [price], in the language of the text.
@@ -266,13 +266,13 @@ For a question about freelancing, answer normally.`,
   },
   study: {
     name: 'Study', about: 'I explain step by step, then ask you a question.',
-    tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox'],
+    tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox', 'What is a domain, and what is hosting?', 'Teach me 5 English words for client calls'],
     how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
 When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
   },
   ideas: {
     name: 'Ideas', about: 'A few strong ideas, and the best one.',
-    tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio'],
+    tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio', 'Website ideas for a hair salon', 'Ideas to earn more from each website'],
     how: `Give three to five strong and different ideas, each in one or two sentences. Then say which one is best and why, with its biggest risk. End with one small first step that the user can do today. Prefer ideas that one person can do with little money. Never invent numbers or proof.`,
   },
 };
@@ -437,7 +437,7 @@ function showMode() {
   for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
   tries?.replaceChildren(el('p', { className: 'soft', textContent: mode.about }), ...mode.tries.map(text => el('button', { type: 'button', onclick: () => {
     box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
-  } }, icon(modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }))));
+  } }, icon(modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }), icon('go'))));
 }
 $('modes').append(...Object.entries(MODES).map(([id, mode]) => el('button', { type: 'button', value: id,
   onmousedown: e => e.preventDefault(),   // the keyboard stays open
@@ -492,7 +492,7 @@ function openChat(c) {
   log.replaceChildren(...chat.messages.map(bubble));
   $('share-chat').hidden = fresh;
   marks();
-  if (fresh) log.replaceChildren(el('div', { className: 'meet' }, logo, el('div', { className: 'ai hello' }, ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
+  if (fresh) log.replaceChildren(el('div', { className: 'meet' }, logo, el('div', { className: 'ai hello' }, icon('ticks'), ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
   showMode();
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);

@@ -45,7 +45,7 @@ const pose = {   // [turn, tilt] of each shape at a given time
   name: t => [Math.sin(Math.max(0, t - GATHER - HOLD) * .8) * .2, 0],   // glasses and name sway together
 };
 
-const gl = art.getContext('webgl', { alpha: false, antialias: false });
+const gl = art.getContext('webgl', { antialias: false });
 let W = 1, H = 1, dpr = 1, unit = 1, mid = [0, 0], U = {}, buf = {}, ready = false, raf = 0;
 let clock = 0, last = 0, from = 'dust', to = 'glasses', since = 0;
 let burst = 0, burstRun = null, touch = [0, 0], push = 0, held = false;
@@ -65,7 +65,7 @@ function setup() {
     gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, gl.FLOAT, false, 0, 0);
   }
   gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: COUNT * 4 }, rnd), gl.STATIC_DRAW);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 1);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
   load();
   return true;
 }

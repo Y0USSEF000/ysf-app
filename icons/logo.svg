@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -58 200 200">
-  <style>path,circle{fill:none;stroke-linecap:round}.frame{stroke:#dcb157;stroke-width:9}.lens{fill:#14110b}.shine{stroke:#f6efe2;stroke-width:5}</style>
-  <path fill="#000" style="fill:#000" d="M-20-58h200v200H-20z"/>
-  <path class="frame" d="M69 35q11-13 22 0M15 32L5 25M145 32l10-7"/>
-  <circle class="frame lens" cx="42" cy="42" r="28"/><circle class="frame lens" cx="118" cy="42" r="28"/>
-  <path class="shine" d="M27 42q1-13 13-16M103 42q1-13 13-16"/>
+  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="5" y1="10" x2="155" y2="74"><stop stop-color="#c4b5fd"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b6bff"/></linearGradient>
+  <radialGradient id="b" cx=".5" cy=".5" r=".75"><stop stop-color="#35158f"/><stop offset=".6" stop-color="#120a35"/><stop offset="1" stop-color="#04020c"/></radialGradient></defs>
+  <path fill="url(#b)" d="M-20-58h200v200H-20z"/>
+  <g fill="#0b0622" stroke="url(#g)" stroke-width="9" stroke-linecap="round"><path fill="none" d="M69 35q11-13 22 0M15 32L5 25M145 32l10-7"/><circle cx="42" cy="42" r="28"/><circle cx="118" cy="42" r="28"/></g>
+  <path fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" d="M27 42q1-13 13-16M103 42q1-13 13-16"/>
 </svg>
