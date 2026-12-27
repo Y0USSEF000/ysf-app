@@ -11,5 +11,5 @@ The agent uses the Gemini or Claude API with a key that is typed in the app and 
 - Add or rename a file: update the list in `sw.js` and raise the cache number.
 - After any change: raise the cache number in `sw.js` and `version` in `agent.js`.
 - Modes (instructions and examples): `MODES` in `agent.js`.
-- Design: three colors (black, warm white, gold; red only for delete and warnings) at the top of `index.html`. Icons are the `<symbol>`s there: `i-` plus a name.
+- Design: three colors (black, warm white, gold; red only for delete and warnings) at the top of `index.html`. Icons are the `<symbol>`s there: `i-` plus a name. The character is `#buddy` in `index.html` (`#face` is its tiny version).
 - Models and limits: `CONFIG` at the top of `agent.js`.

@@ -1,25 +1,23 @@
-// The opening page: points that form the Moroccan star, then the name
+// The opening page: points form a turning globe, the globe becomes yssf (#buddy), and the points write the name below
 {
 const $ = id => document.getElementById(id);
-const art = $('art'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const art = $('art'), buddy = $('buddy'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const COUNT = 7000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
-const HOLD = 1.2;                                       // how long the star stays; the name stays for good
-
-// Greeting follows the phone's clock
-const hour = new Date().getHours();
-$('hello').textContent = `Good ${hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon'}, Youssef`;
+const HOLD = 1.4;                                       // how long the globe turns; the name stays for good
+const UP = .3, R = .6, NAME = -.88;                     // where the globe and the name are
 
 const rnd = Math.random, inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
 const make = f => { const o = new Float32Array(COUNT * 3); for (let i = 0; i < COUNT; i++) o.set(f(i), i * 3); return o; };
 
 const shapes = {
   dust: make(() => [(rnd() - .5) * 5, (rnd() - .5) * 7, (rnd() - .5) * 4]),
-  // The Moroccan eight-pointed star: two squares, one turned by 45 degrees
-  star: make(i => {
-    const size = .66, side = rnd() * 4 | 0, turn = rnd() < .5 ? 0 : Math.PI / 4, along = (rnd() * 2 - 1) * size;
-    const t = side * Math.PI / 2 + turn, r = size + (rnd() - .5) * .035;
-    return [r * Math.cos(t) - along * Math.sin(t), r * Math.sin(t) + along * Math.cos(t), (rnd() - .5) * .1];
+  globe: make(i => {
+    const grid = i % 3 > 0, a = rnd() * Math.PI * 2;      // two of three points draw the lines of the map
+    let y = rnd() * 2 - 1, t = a;
+    if (grid) { if (i % 2) { y = Math.sin(a); t = (rnd() * 6 | 0) * Math.PI / 6 + (Math.cos(a) < 0 ? Math.PI : 0); } else y = Math.sin(((rnd() * 5 | 0) - 2) * Math.PI / 6); }
+    const r = Math.sqrt(1 - y * y);
+    return [R * r * Math.cos(t), UP + R * y, R * r * Math.sin(t)];
   }),
   name: null,
 };
@@ -32,17 +30,17 @@ function nameShape() {
   g.fillText(text, (w - m.width) / 2, (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const d = g.getImageData(0, 0, w, h).data, on = [];
   for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) on.push(i);
-  if (!on.length) return shapes.star;
-  return make(() => { const i = on[rnd() * on.length | 0]; return [(i % w + rnd() - w / 2) / 320, (h / 2 - (i / w | 0) - rnd()) / 320, (rnd() - .5) * .16]; });
+  if (!on.length) return shapes.globe;
+  return make(() => { const i = on[rnd() * on.length | 0]; return [(i % w + rnd() - w / 2) / 480, NAME + (h / 2 - (i / w | 0) - rnd()) / 480, (rnd() - .5) * .1]; });
 }
 const pose = {   // [turn, tilt] of each shape at a given time
   dust: t => [t * .12, 0],
-  name: t => [Math.sin(t * .8) * .32, Math.sin(t * .6) * .1], star: t => [Math.sin(t * .7) * .5, Math.sin(t * .5) * .2],
+  globe: t => [t * .9, 0], name: t => [Math.sin(t * .8) * .2, 0],
 };
 
 const gl = art.getContext('webgl', { alpha: false, antialias: false });
 let W = 1, H = 1, dpr = 1, unit = 1, mid = [0, 0], U = {}, buf = {}, ready = false, raf = 0;
-let clock = 0, last = 0, from = 'dust', to = 'star', since = 0;
+let clock = 0, last = 0, from = 'dust', to = 'globe', since = 0;
 let burst = 0, burstRun = null, touch = [0, 0], push = 0, held = false;
 
 function setup() {
@@ -73,6 +71,8 @@ function layout() {
   const hid = $('welcome').hidden; $('welcome').hidden = false;
   const room = H - $('welcome').offsetHeight; $('welcome').hidden = hid;
   mid = [W / 2, room * .52]; unit = Math.min(W * .4, room * .4, 330);
+  const size = unit * R * 2.4;                          // the drawn world covers the globe of points
+  Object.assign(buddy.style, { width: size * 1.4 + 'px', left: mid[0] - size * .62 + 'px', top: mid[1] - unit * UP - size * .6 + 'px' });
 }
 
 function frame(now) {
@@ -80,8 +80,8 @@ function frame(now) {
   if (!calm.matches) clock += Math.min((now - last) / 1000, .05);
   last = now;
   const long = from === 'dust' ? GATHER : MORPH;
-  if (!calm.matches && !burst && to === 'star' && clock - since > long + HOLD) {
-    from = 'star'; to = 'name'; since = clock; load();
+  if (!calm.matches && !burst && to === 'globe' && clock - since > long + HOLD) {
+    from = 'globe'; to = 'name'; since = clock; load(); buddy.classList.add('here');
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
   if (burstRun) {
@@ -106,8 +106,8 @@ function burstTo(goal, done) {
 }
 $('start').onclick = () => {
   if (burstRun) return;
-  $('welcome').hidden = true; held = false;
-  burstTo(1, () => window.openAgent());
+  $('welcome').hidden = true; held = false; buddy.classList.remove('here');
+  burstTo(1, () => { buddy.remove(); window.openAgent(); });
 };
 art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });
@@ -121,9 +121,10 @@ art.addEventListener('webglcontextrestored', () => { ready = setup(); last = per
 Promise.race([document.fonts.load('700 90px "Reem Kufi"'), new Promise(r => setTimeout(r, 600))]).catch(() => {}).then(() => {
   shapes.name = nameShape();
   if (calm.matches) from = to = 'name';
+  if (calm.matches) buddy.classList.add('here');
   layout();
   ready = !!gl && setup();
-  if (!ready) document.body.classList.add('flat');
+  if (!ready) { document.body.classList.add('flat'); buddy.classList.add('here'); layout(); }
   last = performance.now(); draw();
   if (ready && !calm.matches) for (const [id, delay] of [['hello', 1500], ['start', 1700]])
     $(id).animate([{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });

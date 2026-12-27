@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 13,                                   // keep in step with the cache number in sw.js
+  version: 14,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -44,6 +44,8 @@ function icon(name) {
   svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
   return svg;
 }
+const world = $('buddy').cloneNode(true); world.removeAttribute('id');   // yssf, before the opening takes the first one away
+const face = () => { const f = icon('chat'); f.setAttribute('class', 'face'); f.firstChild.setAttribute('href', '#face'); return f; };
 function put(button, text, name) {   // changes the label, and the icon if one is given
   button.querySelector('span').textContent = text;
   if (name) button.querySelector('use').setAttribute('href', '#i-' + name);
@@ -203,12 +205,12 @@ function remember(input) {
 // The five modes, each with an icon of the same name (i-chat, i-code...). "how" is sent to the AI, "about" and "tries" show in an empty chat.
 const MODES = {
   chat: {
-    name: 'Chat', about: 'Your everyday assistant.',
+    name: 'Chat', about: "Anything you want, I'm here.",
     tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?'],
     how: "Be the user's everyday assistant. Give short, simple answers.",
   },
   code: {
-    name: 'Code', about: 'Finds bugs first, then gives short fixes.',
+    name: 'Code', about: 'I look for the bugs first, then give you a short fix.',
     tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?'],
     how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
 1. The bugs and risks, the worst first. Say so if you find none.
@@ -217,7 +219,7 @@ const MODES = {
 Choose the simplest solution that works, without extra libraries or structure. Never say that you ran or tested the code. If code you need is missing, ask for it.`,
   },
   freelance: {
-    name: 'Freelance', about: 'Client messages and offers in French, Arabic or English.',
+    name: 'Freelance', about: 'I write to your clients in French, Arabic or English.',
     tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine'],
     how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
 Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
@@ -225,7 +227,7 @@ Never invent names, prices, dates, past work or results. Put a clear gap in squa
 For a question about freelancing, answer normally.`,
   },
   study: {
-    name: 'Study', about: 'Explains step by step, then asks you a question.',
+    name: 'Study', about: 'I explain step by step, then ask you a question.',
     tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox'],
     how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
 When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
@@ -382,7 +384,7 @@ function bubble(m) {
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
   tools.append(copyOf(m), act('regen', 'Regenerate', regenerate, 'again'), ...(m.sources || []).map(s => link(s.url, s.title)));
-  return el('div', { className: 'ai' }, words, tools);
+  return el('div', { className: 'ai' }, face(), words, tools);
 }
 // The last message of each side shows all it can do
 function marks() {
@@ -395,7 +397,7 @@ function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); 
 function showMode() {
   const mode = modeOf(chat), tries = log.querySelector('.tries');
   for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
-  tries?.replaceChildren(el('p', { className: 'soft', textContent: `${mode.name}: ${mode.about}` }), ...mode.tries.map(text => el('button', { type: 'button', onclick: () => {
+  tries?.replaceChildren(el('p', { className: 'soft', textContent: mode.about }), ...mode.tries.map(text => el('button', { type: 'button', onclick: () => {
     box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
   } }, icon(modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }))));
 }
@@ -452,7 +454,7 @@ function openChat(c) {
   log.replaceChildren(...chat.messages.map(bubble));
   $('share-chat').hidden = fresh;
   marks();
-  if (fresh) log.replaceChildren(el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes), el('div', { className: 'tries' }));
+  if (fresh) log.replaceChildren(el('div', { className: 'meet' }, world, el('div', { className: 'ai hello' }, ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
   showMode();
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
@@ -467,7 +469,7 @@ async function answer(old) {
   const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
-  const busy = el('div', { className: 'busy', role: 'status' }, el('i'), state);
+  const busy = el('div', { className: 'busy', role: 'status' }, face(), state);
   log.append(words, busy); toEnd(); buttons();
   let queued = 0;
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };
@@ -714,9 +716,10 @@ $('wipe-now').onclick = () => {
 // iPhone keyboards cover the page instead of shrinking it, so follow the visible part
 const edges = el('div', { id: 'edges' }); document.body.append(edges);   // measures the notch and the bottom bar
 const edge = side => parseFloat(getComputedStyle(edges).getPropertyValue('padding-' + side)) || 0;
+let seen = 0;   // the last visible height
 const fit = () => {
   const v = visualViewport; if (!v || $('app').hidden) return;
-  const typing = innerHeight - v.height > 120, stay = atEnd();
+  const typing = innerHeight - v.height > 120, stay = atEnd() && v.height < seen; seen = v.height;   // moves the chat only when the keyboard opens, never under a finger
   // Some iOS versions give an installed app less height than the screen and leave a strip below that no app can
   // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
   const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
