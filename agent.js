@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 19,                                   // keep in step with the cache number in sw.js
+  version: 20,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -244,12 +244,12 @@ function remember(input) {
 const MODES = {
   chat: {
     name: 'Chat', about: "Anything you want, I'm here.",
-    tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?', 'Translate this to French: ', 'Give me 3 easy dinner ideas'],
+    tries: ['Help me plan my day', 'Write this better: '],
     how: "Be the user's everyday assistant. Give short, simple answers.",
   },
   code: {
     name: 'Code', about: 'I look for the bugs first, then give you a short fix.',
-    tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?', 'Make my website load faster', 'Write a simple menu page for a café'],
+    tries: ['Find the bug in this code:\n', 'How do I add a WhatsApp button to a website?'],
     how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
 1. The bugs and risks, the worst first. Say so if you find none.
 2. The fix: only the lines that change, in a code block, with where they go.
@@ -258,7 +258,7 @@ Choose the simplest solution that works, without extra libraries or structure. N
   },
   freelance: {
     name: 'Freelance', about: 'I write to your clients in French, Arabic or English.',
-    tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine', 'Reply to a client who pays late', 'What should I ask a new client before I start?'],
+    tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount'],
     how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
 Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
 Never invent names, prices, dates, past work or results. Put a clear gap in square brackets instead, such as [client name] or [price], in the language of the text.
@@ -266,13 +266,13 @@ For a question about freelancing, answer normally.`,
   },
   study: {
     name: 'Study', about: 'I explain step by step, then ask you a question.',
-    tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox', 'What is a domain, and what is hosting?', 'Teach me 5 English words for client calls'],
+    tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step'],
     how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
 When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
   },
   ideas: {
     name: 'Ideas', about: 'A few strong ideas, and the best one.',
-    tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio', 'Website ideas for a hair salon', 'Ideas to earn more from each website'],
+    tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week'],
     how: `Give three to five strong and different ideas, each in one or two sentences. Then say which one is best and why, with its biggest risk. End with one small first step that the user can do today. Prefer ideas that one person can do with little money. Never invent numbers or proof.`,
   },
 };
