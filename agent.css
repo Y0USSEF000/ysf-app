@@ -9,14 +9,11 @@
 .frame{stroke:var(--gold);stroke-width:8}
 .lens{fill:var(--card)}
 .shine{stroke:var(--white);stroke-width:5}
-.spark{fill:var(--white)}
 symbol .frame{stroke-width:3}symbol .shine{stroke-width:1.8}
 .specs{flex:none;width:44px;height:24px}
 .ai>.specs{position:absolute;left:14px;top:-13px}
 .logo{animation:float 3.2s ease-in-out infinite alternate}
-.spark{animation:twinkle 4s ease-in-out infinite;transform-origin:129px 49px}
 @keyframes float{from{transform:perspective(500px) translateY(3px) rotateY(-16deg) rotate(-2deg)}to{transform:perspective(500px) translateY(-5px) rotateY(16deg) rotate(2deg)}}
-@keyframes twinkle{0%,50%,100%{transform:none}25%{transform:scale(.35) rotate(45deg)}}
 @keyframes nod{from{transform:rotate(-6deg)}to{transform:translateY(-3px) rotate(6deg)}}
 
 /* Screens */
