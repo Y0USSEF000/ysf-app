@@ -1,11 +1,11 @@
-// The opening page: points form turning glasses, which become the logo (#logo), and then write the name below
+// The opening page: points form turning glasses, which stop and stay; then some of the points write the name below
 {
 const $ = id => document.getElementById(id);
-const art = $('art'), logo = $('logo'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const COUNT = 7000;
+const art = $('art'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const COUNT = 11000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
 const HOLD = 1.4;                                       // how long the glasses keep turning; the name stays for good
-const UP = .24, NAME = -.56, SIZE = 1.7 / 160;           // where the glasses and the name are, and one unit of #logo's viewBox
+const UP = .24, NAME = -.56, SIZE = 1.7 / 160;           // where the glasses and the name are, and one unit of the logo's drawing
 
 const rnd = Math.random, inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
 const make = f => { const o = new Float32Array(COUNT * 3); for (let i = 0; i < COUNT; i++) o.set(f(i), i * 3); return o; };
@@ -33,12 +33,16 @@ function nameShape() {
   const d = g.getImageData(0, 0, w, h).data, on = [];
   for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) on.push(i);
   if (!on.length) return shapes.glasses;
-  return make(() => { const i = on[rnd() * on.length | 0]; return [(i % w + rnd() - w / 2) / 480, NAME + (h / 2 - (i / w | 0) - rnd()) / 480, (rnd() - .5) * .1]; });
+  return make(n => {
+    if (n % 20 < 11) return shapes.glasses.subarray(n * 3, n * 3 + 3);   // these points stay where they are
+    const i = on[rnd() * on.length | 0];
+    return [(i % w + rnd() - w / 2) / 480, NAME + (h / 2 - (i / w | 0) - rnd()) / 480, (rnd() - .5) * .1];
+  });
 }
 const pose = {   // [turn, tilt] of each shape at a given time
   dust: t => [t * .12, 0],
   glasses: t => { const left = 1 - Math.min(1, t / (GATHER + HOLD)); return [left * left * -7, left * .3]; },   // slows down and faces you
-  name: t => [Math.sin(t * .8) * .2, 0],
+  name: t => [Math.sin(Math.max(0, t - GATHER - HOLD) * .8) * .2, 0],   // glasses and name sway together
 };
 
 const gl = art.getContext('webgl', { alpha: false, antialias: false });
@@ -74,7 +78,6 @@ function layout() {
   const hid = $('welcome').hidden; $('welcome').hidden = false;
   const room = H - $('welcome').offsetHeight; $('welcome').hidden = hid;
   mid = [W / 2, room * .52]; unit = Math.min(W * .4, room * .4, 330);
-  Object.assign(logo.style, { width: 160 * SIZE * unit + 'px', left: mid[0] - 80 * SIZE * unit + 'px', top: mid[1] - (UP + 42 * SIZE) * unit + 'px' });   // exactly over the points
 }
 
 function frame(now) {
@@ -83,7 +86,7 @@ function frame(now) {
   last = now;
   const long = from === 'dust' ? GATHER : MORPH;
   if (!calm.matches && !burst && to === 'glasses' && clock - since > long + HOLD) {
-    from = 'glasses'; to = 'name'; since = clock; load(); logo.classList.add('here');
+    from = 'glasses'; to = 'name'; since = clock; load();
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
   if (burstRun) {
@@ -108,8 +111,8 @@ function burstTo(goal, done) {
 }
 $('start').onclick = () => {
   if (burstRun) return;
-  $('welcome').hidden = true; held = false; logo.classList.remove('here');
-  burstTo(1, () => { logo.remove(); window.openAgent(); });
+  $('welcome').hidden = true; held = false;
+  burstTo(1, () => window.openAgent());
 };
 art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });
@@ -123,10 +126,9 @@ art.addEventListener('webglcontextrestored', () => { ready = setup(); last = per
 Promise.race([document.fonts.load('700 90px "Reem Kufi"'), new Promise(r => setTimeout(r, 600))]).catch(() => {}).then(() => {
   shapes.name = nameShape();
   if (calm.matches) from = to = 'name';
-  if (calm.matches) logo.classList.add('here');
   layout();
   ready = !!gl && setup();
-  if (!ready) { document.body.classList.add('flat'); logo.classList.add('here'); layout(); }
+  if (!ready) document.body.classList.add('flat');
   last = performance.now(); draw();
   if (ready && !calm.matches) for (const [id, delay] of [['hello', 1500], ['start', 1700]])
     $(id).animate([{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });

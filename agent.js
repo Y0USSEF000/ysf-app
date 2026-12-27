@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 16,                                   // keep in step with the cache number in sw.js
+  version: 17,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -44,7 +44,7 @@ function icon(name) {
   svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
   return svg;
 }
-const logo = $('logo').cloneNode(true); logo.removeAttribute('id');   // copied before the opening takes the first one away
+const logo = $('logo').cloneNode(true); logo.removeAttribute('id'); logo.removeAttribute('hidden');   // the drawing in index.html stays hidden
 const specs = () => { const s = icon('chat'); s.setAttribute('class', 'specs'); s.firstChild.setAttribute('href', '#specs'); return s; };
 function put(button, text, name) {   // changes the label, and the icon if one is given
   button.querySelector('span').textContent = text;
