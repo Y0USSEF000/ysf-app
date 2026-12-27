@@ -20,7 +20,7 @@
 <style>
 @font-face{font-family:"Reem Kufi";font-weight:500;src:url(fonts/reem-kufi-latin-500-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Reem Kufi";font-weight:700;src:url(fonts/reem-kufi-latin-700-normal.woff2) format("woff2");font-display:swap}
-:root{color-scheme:dark}
+:root{color-scheme:dark;--ink:#0a0710}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:#000;overflow:hidden;overscroll-behavior:none}
 body{position:relative;color:#fff;font:500 19px/1.4 "Reem Kufi",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
@@ -29,10 +29,15 @@ body{position:relative;color:#fff;font:500 19px/1.4 "Reem Kufi",system-ui,sans-s
   padding:0 max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)} /* the points draw the name */
 .flat h1{position:static;width:auto;height:auto;clip-path:none;font-size:96px;line-height:1.3} /* no WebGL */
+#welcome{isolation:isolate}
+#welcome::before{content:"";position:absolute;z-index:-1;inset:-150px -50vw 0;opacity:.3;background:linear-gradient(90deg,#8e68ff,#ff5f93 50%,#eba92b);
+  -webkit-mask:url(tile.svg) 50% 100%/72px,linear-gradient(transparent,#000);-webkit-mask-composite:source-in;mask:url(tile.svg) 50% 100%/72px,linear-gradient(transparent,#000);mask-composite:intersect}
+#hello{font-size:22px;text-shadow:0 0 18px #000,0 0 6px #000}
+#start{background:linear-gradient(100deg,#b896ff,#ff86ab 55%,#ffc861);box-shadow:0 0 0 1px #ffffff55 inset,0 10px 40px #b05cff66}
 p{margin:0 0 24px}
-button{pointer-events:auto;width:100%;min-height:58px;border:0;border-radius:29px;background:#fff;color:#000;font:700 20px/1 "Reem Kufi",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
-button:active{background:#ccc}
-button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
+button{pointer-events:auto;width:100%;min-height:58px;border:0;border-radius:29px;background:#fff;color:var(--ink);font:700 20px/1 "Reem Kufi",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(.82)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 [hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="agent.css">
@@ -111,13 +116,19 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
     </header>
     <form class="scroll" id="settings-form">
       <p class="soft">Changes are saved as you type.</p>
+      <section class="card">
       <h3>What it knows about you</h3>
       <div class="field"><label for="set-name">Agent's name</label><input id="set-name" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-you">What it calls you</label><input id="set-you" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-about">About you</label><textarea id="set-about" dir="auto" placeholder="For example: my work, where I live, my goals"></textarea></div>
       <div class="field"><label for="set-help">How it should help</label><textarea id="set-help" dir="auto" placeholder="For example: short answers, simple words, check my French"></textarea><small>Your name and these two texts are sent to the AI with each message, also when memory is off.</small></div>
-      <div class="field"><div class="switch"><label for="set-remember">Memory</label><input id="set-remember" type="checkbox" role="switch"></div><small>When it's off, the agent saves nothing new and doesn't use the notes below.</small></div>
+      </section>
+      <section class="card">
+      <h3>Memory</h3>
+      <div class="field"><div class="switch"><label for="set-remember">Use memory</label><input id="set-remember" type="checkbox" role="switch"></div><small>When it's off, the agent saves nothing new and doesn't use the notes below.</small></div>
       <div class="field"><label for="set-memory">What it remembers</label><textarea id="set-memory" dir="auto" placeholder="Say &quot;remember that...&quot; in a chat and it shows here"></textarea><small>You can edit this. It's saved on this phone, and sent to the AI you use with each message while memory is on.</small></div>
+      </section>
+      <section class="card">
       <h3>AI</h3>
       <div class="field"><label for="set-ai">Which AI answers</label><select id="set-ai"><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
         <small id="note-gemini">Free, with daily limits. Google can use free chats to improve its products, so don't write passwords or client secrets. It can't search the web here.</small>
@@ -128,12 +139,15 @@ button:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
         <small id="key-note" role="status"></small></div>
       <div class="field" id="model-field"><label for="set-model">Model</label><select id="set-model"></select><small>Smaller models, such as Flash-Lite and Haiku, are cheaper or allow more messages.</small></div>
       <div class="field" id="web-field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
+      </section>
       <p class="error" id="settings-error" role="alert"></p>
       <button id="done">Done</button>
+      <section class="card" id="your-data">
       <h3>Your data</h3>
       <p class="soft">Deleting the app's icon from your iPhone can erase your chats and memory. Export them first.</p>
       <div class="field"><button class="plain" id="export" type="button">Export everything (all chats + memory)</button><small>You see it first. Your keys are never in it. To share one chat, open it and use the share button at the top.</small></div>
       <button class="plain danger" id="open-wipe" type="button">Delete all data</button>
+      </section>
       <p class="soft" id="about-app" style="margin-top:18px"></p>
     </form>
   </div>
@@ -228,7 +242,9 @@ void main() {
   float glint = exp(-pow((p.x * .8 + p.y * .5 - (mod(time * .55, 4.) - 2.)) * 4.5, 2.));
   float light = clamp(.16 + .84 * smoothstep(-1.1, .8, p.z + .25), 0., 1.) * (.55 + .45 * seed.w);
   light *= .85 + .15 * sin(time * 2.5 + seed.y * 60.);
-  tint = vec4(mix(vec3(1.), vec3(1., .3, .16), glint), show * clamp(light + glint * .5, 0., 1.) * (1. - smoothstep(.6, 1., burst)));
+  vec3 hue = mix(vec3(1., .74, .36), vec3(.62, .45, 1.), smoothstep(-.7, .7, p.y + p.x * .35));   // gold below, violet above
+  hue = mix(hue, vec3(1.), step(.72, seed.y) * .85);     // some points stay white
+  tint = vec4(mix(hue, vec3(1., .32, .5), glint), show * clamp(light + glint * .5, 0., 1.) * (1. - smoothstep(.6, 1., burst)));
 }
 </script>
 <script id="frag" type="x-shader">

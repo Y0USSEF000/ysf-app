@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 11,                                   // keep in step with the cache number in sw.js
+  version: 12,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -50,7 +50,7 @@ function drawGlobe(c, t) {
     const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996323 + t;
     const x = r * Math.cos(a), z = r * Math.sin(a), glint = Math.exp(-(((x * .8 - y * .5 - Math.sin(t * 1.4)) * 3) ** 2));
     g.globalAlpha = .25 + .75 * (z + 1) / 2;
-    g.fillStyle = glint > .4 ? '#ff5a36' : '#fff';
+    g.fillStyle = glint > .4 ? modeOf(chat).colors[1] : i % 3 ? '#fff' : modeOf(chat).colors[0];
     g.beginPath(); g.arc(size / 2 + x * R, size / 2 + y * R, (z + 1.6) * (size > 100 ? .75 : .55), 0, 7); g.fill();
   }
 }
@@ -215,15 +215,16 @@ function remember(input) {
   me.memory = (me.memory.trim() + '\n- ' + note).trim(); fillAbout();
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
-// The five modes. "how" is sent to the AI, "about" and "tries" show in an empty chat.
+// The five modes. Colors: two bright ones for buttons with dark text, two deep ones for bubbles with white text.
+// "how" is sent to the AI, "about" and "tries" show in an empty chat.
 const MODES = {
   chat: {
-    name: 'Chat', about: 'Your everyday assistant.',
+    name: 'Chat', colors: ['#c3abff', '#8e68ff', '#4b2bb5', '#6a3fe0'], about: 'Your everyday assistant.',
     tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?'],
     how: "Be the user's everyday assistant. Give short, simple answers.",
   },
   code: {
-    name: 'Code', about: 'Finds bugs first, then gives short fixes.',
+    name: 'Code', colors: ['#6ff5d0', '#17bfa6', '#07534b', '#0b7568'], about: 'Finds bugs first, then gives short fixes.',
     tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?'],
     how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
 1. The bugs and risks, the worst first. Say so if you find none.
@@ -232,7 +233,7 @@ const MODES = {
 Choose the simplest solution that works, without extra libraries or structure. Never say that you ran or tested the code. If code you need is missing, ask for it.`,
   },
   freelance: {
-    name: 'Freelance', about: 'Client messages and offers in French, Arabic or English.',
+    name: 'Freelance', colors: ['#ffe08a', '#eba92b', '#6a4505', '#8a5b08'], about: 'Client messages and offers in French, Arabic or English.',
     tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine'],
     how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
 Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
@@ -240,17 +241,18 @@ Never invent names, prices, dates, past work or results. Put a clear gap in squa
 For a question about freelancing, answer normally.`,
   },
   study: {
-    name: 'Study', about: 'Explains step by step, then asks you a question.',
+    name: 'Study', colors: ['#9accff', '#4a90ff', '#1a3c97', '#2459cf'], about: 'Explains step by step, then asks you a question.',
     tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox'],
     how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
 When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
   },
   ideas: {
-    name: 'Ideas', about: 'A few strong ideas, and the best one.',
+    name: 'Ideas', colors: ['#ffb07c', '#ff5f93', '#8a2152', '#b5304f'], about: 'A few strong ideas, and the best one.',
     tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio'],
     how: `Give three to five strong and different ideas, each in one or two sentences. Then say which one is best and why, with its biggest risk. End with one small first step that the user can do today. Prefer ideas that one person can do with little money. Never invent numbers or proof.`,
   },
 };
+const dress = (e, { colors }) => { colors.forEach((c, i) => e.style.setProperty('--' + ['c1', 'c2', 'd1', 'd2'][i], c)); return e; };
 const modeOf = c => MODES[c?.mode] || MODES.chat;
 const instructions = () => [
   `You are ${me.name}, a personal AI agent, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
@@ -409,14 +411,15 @@ function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); 
 // The mode belongs to the chat, and counts for the next answers
 function showMode() {
   const mode = modeOf(chat), tries = log.querySelector('.tries');
+  dress($('app'), mode);
   for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
   tries?.replaceChildren(el('p', { className: 'soft', textContent: `${mode.name}: ${mode.about}` }), ...mode.tries.map(text => el('button', { type: 'button', dir: 'auto', textContent: text.trim(), onclick: () => {
     box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
   } })));
 }
-$('modes').append(...Object.entries(MODES).map(([id, mode]) => el('button', { type: 'button', value: id, textContent: mode.name,
+$('modes').append(...Object.entries(MODES).map(([id, mode]) => dress(el('button', { type: 'button', value: id, textContent: mode.name,
   onmousedown: e => e.preventDefault(),   // the keyboard stays open
-  onclick: () => { chat.mode = id; if (chats.includes(chat)) saveChats(); showMode(); } })));
+  onclick: () => { chat.mode = id; if (chats.includes(chat)) saveChats(); showMode(); } }), mode)));
 const OFFLINE = "You're offline, so nothing was changed. Connect to the internet and try again.";
 function edit(m, all) {
   if (run) return;
@@ -543,7 +546,7 @@ function listChats() {
       if (c === chat) { run?.abort(); run = null; }
       chats = chats.filter(x => x !== c); saveChats(); listChats();
     } });
-    return el('div', { className: 'chatrow' }, el('button', { type: 'button', dir: 'auto', onclick: () => c === chat && run ? show('chat') : openChat(c) }, c.title, el('small', { textContent: modeOf(c).name })), del);
+    return dress(el('div', { className: 'chatrow' }, el('button', { type: 'button', dir: 'auto', onclick: () => c === chat && run ? show('chat') : openChat(c) }, c.title, el('small', { textContent: modeOf(c).name })), del), modeOf(c));
   }));
   $('no-chats').hidden = chats.length > 0;
 }

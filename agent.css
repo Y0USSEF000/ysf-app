@@ -1,91 +1,130 @@
-#app{position:fixed;inset:0 0 auto;height:var(--vh,100%);background:#000;font:400 17px/1.5 system-ui,sans-serif}
+/* Colors. c1 and c2 are the bright ones of the current mode, d1 and d2 the deep ones (set in agent.js, MODES) */
+@property --c1{syntax:"<color>";inherits:true;initial-value:#c3abff}
+@property --c2{syntax:"<color>";inherits:true;initial-value:#8e68ff}
+@property --d1{syntax:"<color>";inherits:true;initial-value:#4b2bb5}
+@property --d2{syntax:"<color>";inherits:true;initial-value:#6a3fe0}
+#app{--c1:#c3abff;--c2:#8e68ff;--d1:#4b2bb5;--d2:#6a3fe0;
+  --glass:linear-gradient(160deg,#ffffff1c,#ffffff0b);--line:#ffffff24;--soft:#bdb7c9;--field:#0d0b14;
+  --glow:0 6px 24px color-mix(in srgb,var(--c2) 45%,transparent);--star:polygon(100.0% 50.0%,85.4% 64.6%,85.4% 85.4%,64.6% 85.4%,50.0% 100.0%,35.4% 85.4%,14.6% 85.4%,14.6% 64.6%,0.0% 50.0%,14.6% 35.4%,14.6% 14.6%,35.4% 14.6%,50.0% 0.0%,64.6% 14.6%,85.4% 14.6%,85.4% 35.4%);
+  position:fixed;inset:0 0 auto;height:var(--vh,100%);isolation:isolate;overflow:hidden;background:#000;font:400 17px/1.5 system-ui,sans-serif;transition:--c1 .45s,--c2 .45s,--d1 .45s,--d2 .45s}
+#app,.chatrow{--bright:linear-gradient(135deg,var(--c1),var(--c2))}
+/* Behind everything: a glow and the star tiles in the color of the mode. A fixed height, so the keyboard doesn't move it */
+#app::before,#app::after{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:560px;pointer-events:none}
+#app::before{background:radial-gradient(120% 70% at 50% 0,color-mix(in srgb,var(--c2) 38%,transparent),transparent 75%),radial-gradient(70% 45% at 100% 30%,color-mix(in srgb,var(--d2) 45%,transparent),transparent)}
+#app::after{opacity:.2;background:var(--c1);-webkit-mask:url(tile.svg) 50% 0/72px,linear-gradient(#000,transparent 85%);-webkit-mask-composite:source-in;mask:url(tile.svg) 50% 0/72px,linear-gradient(#000,transparent 85%);mask-composite:intersect}
 #app h2,#app button,#app label,#app header{font-family:"Reem Kufi",system-ui,sans-serif}
-.screen{height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.screen header{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
-.screen header h2{flex:1;margin:0;font-size:20px;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.icon{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:22px;background:none;color:#fff;display:grid;place-items:center}
-.icon:active{background:#262626}
+#app button{background:var(--bright);color:var(--ink)}
+
+/* Screens */
+.screen{height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);animation:enter .3s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}}
+.screen header{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid var(--line);background:linear-gradient(#0000,color-mix(in srgb,var(--d1) 35%,transparent))}
+.screen header h2{flex:1;margin:0;font-size:22px;line-height:1.3;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c1)}
+#agent-name{font-size:28px;line-height:1.15;background:linear-gradient(100deg,#fff 10%,var(--c1) 55%,var(--c2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#app .icon{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:22px;background:none;color:#fff;display:grid;place-items:center}
+#app header button.icon{background:var(--glass);box-shadow:0 0 0 1px var(--line) inset}
 .icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 20px calc(24px + env(safe-area-inset-bottom))}
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
 .scroll p{margin:0 0 14px}
-.globe{display:block;width:180px;height:180px;margin:0 auto 12px}
+.globe{display:block;width:180px;height:180px;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c2) 30%,transparent),transparent 68%)}
 .lead{font:700 30px/1.15 "Reem Kufi",system-ui,sans-serif;margin:0 0 12px!important}
-.soft{color:#a8a8a8;font-size:15px}
-#app a{color:#ff8063}
+.soft{color:var(--soft);font-size:15px}
+#app a{color:var(--c1)}
 .steps{margin:0 0 20px;padding-left:22px}.steps li{margin-bottom:8px}
+.card{margin:0 0 18px;padding:18px 16px 2px;border-radius:24px;background:var(--glass);box-shadow:0 0 0 1px var(--line) inset,0 14px 34px #0009}
+#your-data{margin-top:18px;padding-bottom:18px}
+
+/* Fields and buttons */
 .field{margin-bottom:20px}
 .field label{display:block;margin-bottom:6px;font-weight:700}
-.field input,.field textarea,.field select{width:100%;min-height:52px;padding:13px 14px;border:1px solid #4a4a4a;border-radius:14px;background:#141414;color:#fff;font:400 17px/1.4 system-ui,sans-serif}
+.field input,.field textarea,.field select{width:100%;min-height:52px;padding:13px 14px;border:1px solid #6b6578;border-radius:16px;background:var(--field);color:#fff;font:400 17px/1.4 system-ui,sans-serif}
 .field input{appearance:none}
 .field textarea{min-height:110px;resize:vertical}
-.field small{display:block;margin-top:6px;color:#a8a8a8;font-size:14px}
+.field small{display:block;margin-top:6px;color:var(--soft);font-size:14px}
 .switch{display:flex;align-items:center;gap:14px;min-height:44px}
 .switch label{flex:1;margin:0}
-.switch input{appearance:none;flex:none;width:52px;height:32px;min-height:0;padding:0;border:0;border-radius:16px;background:#4a4a4a;position:relative}
-.switch input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:26px;border-radius:13px;background:#fff;transition:transform .2s}
-.switch input:checked{background:#e04423}.switch input:checked::after{transform:translateX(20px)}
-#app :is(input,textarea,select,a):focus-visible{outline:2px solid #ff5a36;outline-offset:2px}
-.plain{background:#1f1f1f;color:#fff}.plain:active{background:#333}
-.error{color:#ff9580}
-.chatrow{display:flex;gap:8px;border-bottom:1px solid #262626}
-.chatrow button{min-height:56px;background:none;color:#fff;border-radius:0;font-size:17px;font-weight:500}
-.chatrow button:first-child{flex:1;min-width:0;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chatrow button:last-child{flex:none;width:auto;padding:0 8px;color:#a8a8a8;font-size:15px}
-.chatrow button.sure{color:#ff9580}
-#log{-webkit-user-select:text;user-select:text}
-.empty{min-height:100%;display:flex;flex-direction:column;justify-content:center;text-align:center}
-.mine{margin-bottom:18px}
-.me{width:fit-content;max-width:85%;margin:0 0 0 auto;padding:10px 16px;border-radius:20px;background:#262626;white-space:pre-wrap;overflow-wrap:anywhere}
-.ai{margin:0 0 24px;overflow-wrap:anywhere}
-.ai h3{margin:18px 0 8px;font-size:19px;line-height:1.3}
-.ai ul,.ai ol{margin:0 0 14px;padding-inline-start:24px}.ai li{margin-bottom:6px}
-.ai pre{margin:0 0 14px;padding:14px;border-radius:12px;background:#161616;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left}
-.ai code{font:.9em ui-monospace,Menlo,monospace}.ai :not(pre)>code{padding:1px 5px;border-radius:5px;background:#262626}
-.tools{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:14px}
-.tools a{display:inline-block;padding:8px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tools button{width:auto;min-height:44px;padding:0;background:none;color:#a8a8a8;font-size:15px}
-.busy{display:flex;align-items:center;gap:10px;color:#a8a8a8;font-size:15px;margin-bottom:18px}
-.busy canvas{width:36px;height:36px}
-#ask{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
-.typing #ask{padding-bottom:8px}
-#ask textarea{flex:1;min-width:0;max-height:140px;padding:12px 16px;border:1px solid #4a4a4a;border-radius:24px;background:#141414;color:#fff;font:400 17px/1.35 system-ui,sans-serif;resize:none}
-#ask button{flex:none;width:48px;height:48px;min-height:0;background:#fff;color:#000}
-#ask button:disabled{background:#333;color:#8a8a8a}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
-.pick button{min-height:68px;border:2px solid #4a4a4a;border-radius:16px;background:#141414;color:#fff}
-.pick button[aria-pressed=true]{border-color:#ff5a36}
-.pick small{display:block;margin-top:6px;color:#b5b5b5;font:400 14px/1.2 system-ui,sans-serif}
-.hello{font-size:19px;animation:arrive .5s cubic-bezier(.2,1.4,.4,1) .15s backwards}
-@keyframes arrive{from{opacity:0;transform:translateY(16px) scale(.96)}}
-@media (prefers-reduced-motion:reduce){.hello{animation:none}}
-@media (max-height:620px){.globe{display:none}}
-#edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.strip #ask{padding-bottom:20px}
-#app h3{margin:36px 0 8px;font:700 20px/1.2 "Reem Kufi",system-ui,sans-serif}
-#app .ai h3{margin:18px 0 8px;font-size:19px;line-height:1.3}
+.switch input{appearance:none;flex:none;width:52px;height:32px;min-height:0;padding:0;border:0;border-radius:16px;background:#5a5566;position:relative}
+.switch input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:26px;border-radius:13px;background:#fff;box-shadow:0 2px 6px #0008;transition:transform .2s}
+.switch input:checked{background:linear-gradient(135deg,var(--d1),var(--c2))}.switch input:checked::after{transform:translateX(20px)}
+#app :is(input,textarea,select,a,pre,.me):focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+#app .plain{background:var(--glass);color:#fff;box-shadow:0 0 0 1px color-mix(in srgb,var(--c1) 45%,transparent) inset}
+#done,#connect,#share-go,#pick-one,#intro-form button:not([type]){box-shadow:var(--glow)}
+.error,#app .field .error{color:#ffa494}
+#app .danger{color:#ffa494;box-shadow:0 0 0 1px #ff6a5577 inset}
+#app .danger-now{background:linear-gradient(135deg,#d43a20,#a81f3c);color:#fff;box-shadow:0 6px 24px #d43a2055}
+#app h3{margin:36px 0 12px;font:700 21px/1.2 "Reem Kufi",system-ui,sans-serif;color:var(--c1)}
+#app .card h3{margin-top:0}
 .row,.keyrow{display:flex;gap:8px}
 .row button{flex:1;min-height:48px;padding:0 8px;font-size:17px}
 .keyrow input{flex:1;min-width:0}
-.keyrow button{flex:none;width:76px;min-height:52px;border-radius:14px;font-size:17px}
+.keyrow button{flex:none;width:76px;min-height:52px;border-radius:16px;font-size:17px}
 #app .keytext{margin:0 0 10px;overflow-wrap:anywhere;font:16px/1.4 ui-monospace,Menlo,monospace}
-.danger{color:#ff9580}
-.danger-now{background:#c5321a;color:#fff}.danger-now:active{background:#9c2513}
-#share-text{margin:0;padding:14px;border-radius:12px;background:#161616;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+#app .pick button{min-height:68px;border-radius:20px;background:var(--glass);color:#fff;box-shadow:0 0 0 1px var(--line) inset}
+#app .pick button[aria-pressed=true]{background:linear-gradient(135deg,var(--d1),var(--d2));box-shadow:0 0 0 2px var(--c1) inset,var(--glow)}
+.pick small{display:block;margin-top:6px;color:#e4dff0;font:400 14px/1.2 system-ui,sans-serif}
+
+/* List of chats: every row in the color of its mode */
+.chatrow{display:flex;gap:8px;margin-bottom:10px;border-radius:20px;background:linear-gradient(100deg,color-mix(in srgb,var(--d2) 55%,transparent),#ffffff0d 60%);box-shadow:0 0 0 1px color-mix(in srgb,var(--c1) 30%,transparent) inset}
+#app .chatrow button{min-height:68px;background:none;color:#fff;border-radius:20px;font-size:17px;font-weight:500}
+#app .chatrow button:first-child{flex:1;min-width:0;padding:0 8px 0 48px;position:relative;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatrow button:first-child::before{content:"";position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-11px;clip-path:var(--star);background:var(--bright)}
+#app .chatrow button:last-child{flex:none;width:auto;padding:0 14px;color:#d5cfe0;font-size:15px}
+#app .chatrow button.sure{color:#ffa494}
+.chatrow small{display:block;margin-top:6px;color:var(--c1);font:400 14px/1.2 system-ui,sans-serif}
+
+/* Chat */
+#log{-webkit-user-select:text;user-select:text}
+.mine{margin-bottom:18px}
+.me{width:fit-content;max-width:85%;margin:0 0 0 auto;padding:11px 16px;border-radius:22px 22px 6px 22px;background:linear-gradient(135deg,var(--d2),var(--d1));box-shadow:0 6px 22px color-mix(in srgb,var(--d2) 45%,transparent);white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin:0 0 22px;overflow-wrap:anywhere}
+.ai:not(.hello,:empty){padding:14px 16px 4px;border-radius:6px 22px 22px 22px;background:var(--glass);box-shadow:0 0 0 1px var(--line) inset,0 10px 28px #0007}
+#app .ai.error{padding-bottom:16px;box-shadow:0 0 0 1px #ff6a5577 inset}
+#app .ai h3{margin:18px 0 8px;font-size:19px;line-height:1.3}
+.ai ul,.ai ol{margin:0 0 14px;padding-inline-start:24px}.ai li{margin-bottom:6px}.ai li::marker{color:var(--c1)}
+.ai pre{margin:0 0 14px;padding:14px;border-radius:14px;background:#07060b;box-shadow:0 0 0 1px var(--line) inset;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left}
+.ai code{font:.9em ui-monospace,Menlo,monospace}.ai pre code{font-size:inherit}.ai :not(pre)>code{padding:1px 5px;border-radius:6px;background:#07060b;color:var(--c1)}
+.tools{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:14px}
+.tools a{display:inline-block;padding:8px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .tools button{width:auto;min-width:44px;min-height:44px;padding:0;background:none;color:var(--c1);font-size:15px}
 /* What can be done with a message: always there on the last one, after a tap on older ones */
 .mine .tools{display:none;justify-content:flex-end}
 .mine:is(.last,.open) .tools{display:flex}
 .regen{display:none}.ai.last .regen{display:block}
 .running :is(.regen,.edit){display:none}
-.tools button{min-width:44px}
-.editor textarea{display:block;width:100%;min-height:96px;max-height:40vh;padding:12px 16px;border:1px solid #ff5a36;border-radius:20px;background:#141414;color:#fff;font:400 17px/1.4 system-ui,sans-serif;resize:vertical}
-.editor p{margin:8px 0;color:#a8a8a8;font-size:15px}
-.editor{margin-bottom:22px}.editor p.error{color:#ff9580}
-#modes{display:flex;gap:4px;padding:4px 12px 0}
-#modes button{flex:1 1 auto;width:auto;min-height:44px;padding:0 4px;border-radius:22px;background:none;color:#b5b5b5;font-size:16px;font-weight:500}
-#modes button[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
+.editor{margin-bottom:22px}
+.editor textarea{display:block;width:100%;min-height:96px;max-height:40vh;padding:12px 16px;border:1px solid var(--c1);border-radius:20px;background:var(--field);color:#fff;font:400 17px/1.4 system-ui,sans-serif;resize:vertical}
+.editor p{margin:8px 0;color:var(--soft);font-size:15px}
+.editor p.error{color:#ffa494}
+.busy{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:15px;margin-bottom:18px}
+.busy canvas{width:36px;height:36px}
+
+/* Empty chat */
+.hello{font-size:21px;line-height:1.4;text-align:center;animation:arrive .5s cubic-bezier(.2,1.4,.4,1) .15s backwards}
+@keyframes arrive{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.tries{margin-top:16px}.tries p{text-align:center}
+#app .tries button{position:relative;min-height:52px;margin-bottom:10px;padding:12px 16px 12px 46px;border-radius:18px;background:linear-gradient(100deg,color-mix(in srgb,var(--d2) 60%,transparent),#ffffff12);color:#fff;box-shadow:0 0 0 1px color-mix(in srgb,var(--c1) 35%,transparent) inset;font:400 16px/1.35 system-ui,sans-serif;text-align:start;animation:arrive .4s cubic-bezier(.2,1.2,.4,1) backwards}
+.tries button::before{content:"";position:absolute;left:16px;top:50%;width:18px;height:18px;margin-top:-9px;clip-path:var(--star);background:var(--bright)}
+.tries button:nth-of-type(2){animation-delay:.06s}.tries button:nth-of-type(3){animation-delay:.12s}
+
+/* Modes and message box */
+#modes{display:flex;gap:2px;margin:4px 10px 0;padding:2px;border-radius:24px;background:#16131f;box-shadow:0 0 0 1px var(--line) inset}
+#app #modes button{flex:1 1 auto;width:auto;min-height:44px;padding:0 3px;border-radius:22px;background:none;color:var(--c1);font-size:16px;font-weight:500}
+#app #modes button[aria-pressed=true]{background:var(--bright);color:var(--ink);font-weight:700;box-shadow:var(--glow);animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.88)}}
+#ask{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#ask textarea{flex:1;min-width:0;max-height:140px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--c1) 60%,transparent);border-radius:24px;background:var(--field);color:#fff;font:400 17px/1.35 system-ui,sans-serif;resize:none}
+#app :is(.field,#ask) :is(input,textarea)::placeholder{color:#9b95a8;opacity:1}
+#ask button{flex:none;width:48px;height:48px;min-height:0;box-shadow:var(--glow)}
+#app #ask button{border-radius:24px;background:var(--bright);color:var(--ink)}
+#app #ask button:disabled{background:#2b2735;color:#9b95a8;box-shadow:none}
+.typing #ask{padding-bottom:8px}
+.strip #ask{padding-bottom:20px}
 /* Sideways with the keyboard open: keep the little room for the message box */
 .low #modes{display:none}.low #log{padding-block:0}.low #ask textarea{max-height:72px}
-.tries{margin-top:20px}
-#app .tries button{min-height:48px;margin-bottom:8px;padding:10px 16px;border-radius:16px;background:#1a1a1a;color:#fff;font:400 16px/1.35 system-ui,sans-serif;text-align:start}
-#app .tries button:active{background:#333}
-.chatrow small{display:block;margin-top:6px;color:#a8a8a8;font:400 14px/1.2 system-ui,sans-serif}
+
+#share-text{margin:0;padding:16px;border-radius:18px;background:var(--field);box-shadow:0 0 0 1px color-mix(in srgb,var(--c1) 40%,transparent) inset;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+#two .field{padding:16px;border-radius:24px;background:var(--glass);box-shadow:0 0 0 1px var(--line) inset}
+#edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media (max-height:620px){.globe{display:none}}
+@media (prefers-reduced-motion:reduce){#app,#app *,#app ::after{animation:none!important;transition:none!important}}

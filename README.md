@@ -11,4 +11,5 @@ The agent uses the Gemini or Claude API with a key that is typed in the app and 
 - Add or rename a file: update the list in `sw.js` and raise the cache number.
 - After any change: raise the cache number in `sw.js` and `version` in `agent.js`.
 - Modes (instructions and examples): `MODES` in `agent.js`.
+- Colors: each mode has its own four in `MODES`; the rest is at the top of `agent.css`. `tile.svg` is the Moroccan star pattern.
 - Models and limits: `CONFIG` at the top of `agent.js`.

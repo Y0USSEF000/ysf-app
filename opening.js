@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const art = $('art'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const COUNT = 7000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
-const HOLD = { globe: 1.6, name: 5, galaxy: 3.5 };      // how long each shape stays
+const HOLD = { globe: 1.6, name: 5, star: 3.5, galaxy: 3.5 };      // how long each shape stays
 
 // Greeting follows the phone's clock
 const hour = new Date().getHours();
@@ -25,6 +25,13 @@ const shapes = {
     const t = (i % 3) * Math.PI * 2 / 3 + r * 4.2 + wide;
     return [r * Math.cos(t), (rnd() + rnd() - 1) * .22 * Math.exp(-r * 2.5), r * Math.sin(t)];
   }),
+  // The Moroccan eight-pointed star: two squares, one turned by 45 degrees, drawn twice
+  star: make(i => {
+    if (i % 12 === 0) return [(rnd() - .5) * 2.4, (rnd() - .5) * 2.4, (rnd() - .5) * .8];   // loose dust around it
+    const outer = rnd() < .66, size = outer ? .66 : .36, side = rnd() * 4 | 0, turn = rnd() < .5 ? 0 : Math.PI / 4, along = (rnd() * 2 - 1) * size;
+    const t = side * Math.PI / 2 + turn, r = size + (rnd() - .5) * .035;
+    return [r * Math.cos(t) - along * Math.sin(t), r * Math.sin(t) + along * Math.cos(t), (rnd() - .5) * .1 + (outer ? 0 : .12)];
+  }),
   name: null,
 };
 function nameShape() {
@@ -41,7 +48,7 @@ function nameShape() {
 }
 const pose = {   // [turn, tilt] of each shape at a given time
   dust: t => [t * .12, 0], globe: t => [t * .4, .35],
-  galaxy: t => [t * .35, .95], name: t => [Math.sin(t * .8) * .32, Math.sin(t * .6) * .1],
+  galaxy: t => [t * .35, .95], name: t => [Math.sin(t * .8) * .32, Math.sin(t * .6) * .1], star: t => [Math.sin(t * .7) * .5, Math.sin(t * .5) * .2],
 };
 
 const gl = art.getContext('webgl', { alpha: false, antialias: false });
@@ -85,7 +92,7 @@ function frame(now) {
   last = now;
   const long = from === 'dust' ? GATHER : MORPH;
   if (!calm.matches && !burst && clock - since > long + HOLD[to]) {
-    from = to; to = { globe: 'name', name: 'galaxy', galaxy: 'globe' }[to]; since = clock; load();
+    from = to; to = { globe: 'name', name: 'star', star: 'galaxy', galaxy: 'globe' }[to]; since = clock; load();
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
   if (burstRun) {
