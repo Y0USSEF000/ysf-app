@@ -1,10 +1,10 @@
-// The opening page: points that form a globe, the name and a galaxy
+// The opening page: points that form the Moroccan star, then the name
 {
 const $ = id => document.getElementById(id);
 const art = $('art'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const COUNT = 7000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
-const HOLD = { globe: 1.6, name: 5, star: 3.5, galaxy: 3.5 };      // how long each shape stays
+const HOLD = 1.2;                                       // how long the star stays; the name stays for good
 
 // Greeting follows the phone's clock
 const hour = new Date().getHours();
@@ -15,22 +15,11 @@ const make = f => { const o = new Float32Array(COUNT * 3); for (let i = 0; i < C
 
 const shapes = {
   dust: make(() => [(rnd() - .5) * 5, (rnd() - .5) * 7, (rnd() - .5) * 4]),
-  globe: make(i => {
-    const y = 1 - 2 * (i + .5) / COUNT, r = Math.sqrt(1 - y * y), t = i * 2.39996323;
-    const k = i % 9 ? .86 : .86 + rnd() * .16;          // a few points float off the surface
-    return [r * Math.cos(t) * k, y * k, r * Math.sin(t) * k];
-  }),
-  galaxy: make(i => {
-    const r = .06 + rnd() ** .75 * 1.1, wide = (rnd() + rnd() - 1) * .5;
-    const t = (i % 3) * Math.PI * 2 / 3 + r * 4.2 + wide;
-    return [r * Math.cos(t), (rnd() + rnd() - 1) * .22 * Math.exp(-r * 2.5), r * Math.sin(t)];
-  }),
-  // The Moroccan eight-pointed star: two squares, one turned by 45 degrees, drawn twice
+  // The Moroccan eight-pointed star: two squares, one turned by 45 degrees
   star: make(i => {
-    if (i % 12 === 0) return [(rnd() - .5) * 2.4, (rnd() - .5) * 2.4, (rnd() - .5) * .8];   // loose dust around it
-    const outer = rnd() < .66, size = outer ? .66 : .36, side = rnd() * 4 | 0, turn = rnd() < .5 ? 0 : Math.PI / 4, along = (rnd() * 2 - 1) * size;
+    const size = .66, side = rnd() * 4 | 0, turn = rnd() < .5 ? 0 : Math.PI / 4, along = (rnd() * 2 - 1) * size;
     const t = side * Math.PI / 2 + turn, r = size + (rnd() - .5) * .035;
-    return [r * Math.cos(t) - along * Math.sin(t), r * Math.sin(t) + along * Math.cos(t), (rnd() - .5) * .1 + (outer ? 0 : .12)];
+    return [r * Math.cos(t) - along * Math.sin(t), r * Math.sin(t) + along * Math.cos(t), (rnd() - .5) * .1];
   }),
   name: null,
 };
@@ -43,17 +32,17 @@ function nameShape() {
   g.fillText(text, (w - m.width) / 2, (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const d = g.getImageData(0, 0, w, h).data, on = [];
   for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) on.push(i);
-  if (!on.length) return shapes.globe;
+  if (!on.length) return shapes.star;
   return make(() => { const i = on[rnd() * on.length | 0]; return [(i % w + rnd() - w / 2) / 320, (h / 2 - (i / w | 0) - rnd()) / 320, (rnd() - .5) * .16]; });
 }
 const pose = {   // [turn, tilt] of each shape at a given time
-  dust: t => [t * .12, 0], globe: t => [t * .4, .35],
-  galaxy: t => [t * .35, .95], name: t => [Math.sin(t * .8) * .32, Math.sin(t * .6) * .1], star: t => [Math.sin(t * .7) * .5, Math.sin(t * .5) * .2],
+  dust: t => [t * .12, 0],
+  name: t => [Math.sin(t * .8) * .32, Math.sin(t * .6) * .1], star: t => [Math.sin(t * .7) * .5, Math.sin(t * .5) * .2],
 };
 
 const gl = art.getContext('webgl', { alpha: false, antialias: false });
 let W = 1, H = 1, dpr = 1, unit = 1, mid = [0, 0], U = {}, buf = {}, ready = false, raf = 0;
-let clock = 0, last = 0, from = 'dust', to = 'globe', since = 0;
+let clock = 0, last = 0, from = 'dust', to = 'star', since = 0;
 let burst = 0, burstRun = null, touch = [0, 0], push = 0, held = false;
 
 function setup() {
@@ -91,8 +80,8 @@ function frame(now) {
   if (!calm.matches) clock += Math.min((now - last) / 1000, .05);
   last = now;
   const long = from === 'dust' ? GATHER : MORPH;
-  if (!calm.matches && !burst && clock - since > long + HOLD[to]) {
-    from = to; to = { globe: 'name', name: 'star', star: 'galaxy', galaxy: 'globe' }[to]; since = clock; load();
+  if (!calm.matches && !burst && to === 'star' && clock - since > long + HOLD) {
+    from = 'star'; to = 'name'; since = clock; load();
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
   if (burstRun) {

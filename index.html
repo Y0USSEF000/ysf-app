@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>ysf</title>
-<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Thousands of white points on black gather into a turning globe, then form the app name and a spiral galaxy. Touch the points to push them apart; a Start button opens a chat with a personal AI agent that runs on the owner's Gemini or Claude API key. Particle animation, splash screen, welcome page.">
+<meta name="claude:search" content="Animated opening screen for a personal iPhone web app. Gold and warm white points on black gather into a Moroccan star, then form the name yssf. Touch the points to push them apart; a Start button opens a chat with a personal AI agent that runs on the owner's Gemini or Claude API key. Particle animation, splash screen, welcome page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- To rename the app: change "ysf" here (title, app title tag, h1) and in manifest.webmanifest -->
+<!-- To rename the app: change "ysf" here (title, app title tag) and in manifest.webmanifest -->
 <meta name="apple-mobile-web-app-title" content="ysf">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,39 +20,36 @@
 <style>
 @font-face{font-family:"Reem Kufi";font-weight:500;src:url(fonts/reem-kufi-latin-500-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Reem Kufi";font-weight:700;src:url(fonts/reem-kufi-latin-700-normal.woff2) format("woff2");font-display:swap}
-:root{color-scheme:dark;--ink:#0a0710}
+/* Three colors: black, warm white and gold, with their shades. Red only for delete and warnings */
+:root{color-scheme:dark;--black:#000;--card:#14110b;--line:#3d3526;--white:#f6efe2;--soft:#c2b8a5;--gold:#dcb157;--red:#ff917c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:#000;overflow:hidden;overscroll-behavior:none}
-body{position:relative;color:#fff;font:500 19px/1.4 "Reem Kufi",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;background:var(--black);overflow:hidden;overscroll-behavior:none}
+body{position:relative;color:var(--white);font:500 19px/1.4 "Reem Kufi",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 #art{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #welcome{position:absolute;inset:auto 0 0;max-width:560px;margin:auto;pointer-events:none;text-align:center;
   padding:0 max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)} /* the points draw the name */
 .flat h1{position:static;width:auto;height:auto;clip-path:none;font-size:96px;line-height:1.3} /* no WebGL */
-#welcome{isolation:isolate}
-#welcome::before{content:"";position:absolute;z-index:-1;inset:-150px -50vw 0;opacity:.3;background:linear-gradient(90deg,#8e68ff,#ff5f93 50%,#eba92b);
-  -webkit-mask:url(tile.svg) 50% 100%/72px,linear-gradient(transparent,#000);-webkit-mask-composite:source-in;mask:url(tile.svg) 50% 100%/72px,linear-gradient(transparent,#000);mask-composite:intersect}
-#hello{font-size:22px;text-shadow:0 0 18px #000,0 0 6px #000}
-#start{background:linear-gradient(100deg,#b896ff,#ff86ab 55%,#ffc861);box-shadow:0 0 0 1px #ffffff55 inset,0 10px 40px #b05cff66}
+#hello{font-size:22px}
 p{margin:0 0 24px}
-button{pointer-events:auto;width:100%;min-height:58px;border:0;border-radius:29px;background:#fff;color:var(--ink);font:700 20px/1 "Reem Kufi",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button{pointer-events:auto;width:100%;min-height:58px;border:0;border-radius:29px;background:var(--gold);color:var(--black);font:700 20px/1 "Reem Kufi",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 button:active{filter:brightness(.82)}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 [hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="agent.css">
 </head>
 <body>
+<svg hidden><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4z"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol><symbol id="i-freelance" viewBox="0 0 24 24"><path d="M3 8h18v11H3zM9 8V5h6v3M3 13h18"/></symbol><symbol id="i-study" viewBox="0 0 24 24"><path d="M12 6.5c-2-1.7-5-2.5-9-2.5v14c4 0 7 .8 9 2.5 2-1.7 5-2.5 9-2.5V4c-4 0-7 .8-9 2.5zM12 6.5v14"/></symbol><symbol id="i-ideas" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-1-.5-1.7-1.2-2.4a6 6 0 1 1 8.4 0C15.5 13.3 15 14 15 15z"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol><symbol id="i-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v9h12v-9"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol><symbol id="i-again" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol><symbol id="i-memory" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-you" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-5 8-5s7 1 8 5"/></symbol><symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></symbol><symbol id="i-see" viewBox="0 0 24 24"><path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol></svg>
 <canvas id="art" aria-hidden="true"></canvas>
 <section id="welcome">
-  <h1 id="name">ysf</h1>
+  <h1 id="name">yssf</h1>
   <p id="hello">Hello, Youssef</p>
   <button id="start">Start</button>
 </section>
 <main id="app" hidden>
   <div class="screen" id="setup" hidden>
     <div class="scroll" style="padding-top:calc(24px + env(safe-area-inset-top))">
-      <canvas class="globe" aria-hidden="true"></canvas>
       <p class="lead">Connect your agent</p>
       <div class="pick" role="group" aria-label="Choose an AI">
         <button type="button" id="pick-gemini">Gemini<small>Free, with limits</small></button>
@@ -77,83 +74,81 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
       <form id="key-form">
         <div class="field">
           <label for="key" id="key-label">API key</label>
-          <div class="keyrow"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="key-error"><button class="plain" id="peek" type="button" aria-controls="key">Show</button></div>
+          <div class="keyrow"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="key-error"><button class="plain" id="peek" type="button" aria-controls="key"><svg class="i" aria-hidden="true"><use href="#i-see"/></svg><span>Show</span></button></div>
           <small class="error" id="key-error" role="alert"></small>
         </div>
-        <button id="connect">Connect</button>
+        <button id="connect"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span>Connect</span></button>
       </form>
-      <button class="plain" id="leave-setup" type="button" style="margin-top:12px" hidden>Back to chat</button>
+      <button class="plain" id="leave-setup" type="button" style="margin-top:12px" hidden><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back to chat</span></button>
       <p class="soft" style="margin-top:18px">The key is saved only on this phone and sent only to the AI you choose.</p>
     </div>
   </div>
   <div class="screen" id="chat" hidden>
     <header>
-      <button class="icon" id="open-list" type="button" aria-label="Chats and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-      <span class="icon"></span>
+      <button class="icon" id="open-list" type="button"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Chats</span></button>
       <h2 id="agent-name"></h2>
-      <button class="icon" id="share-chat" type="button" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v8h12v-8"/></svg></button>
-      <button class="icon" id="new-chat" type="button" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="icon" id="share-chat" type="button"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
+      <button class="icon" id="new-chat" type="button"><svg class="i" aria-hidden="true"><use href="#i-new"/></svg><span>New</span></button>
     </header>
     <div class="scroll" id="log"></div>
     <div id="modes" role="group" aria-label="Mode"></div>
     <form id="ask">
       <textarea id="message" rows="1" placeholder="Message" aria-label="Message" dir="auto"></textarea>
-      <button class="icon" id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      <button class="icon" id="send" disabled><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><span>Send</span></button>
     </form>
   </div>
   <div class="screen" id="list" hidden>
     <header>
-      <button class="icon" id="close-list" type="button" aria-label="Back to chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon" id="close-list" type="button"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
       <h2>Chats</h2>
-      <button class="icon" id="open-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4"/></svg></button>
+      <button class="icon" id="open-settings" type="button"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
     </header>
-    <div class="scroll"><div id="chats"></div><p class="soft" id="no-chats">Your chats will show here.</p></div>
+    <div class="scroll"><button id="list-new" type="button"><svg class="i" aria-hidden="true"><use href="#i-new"/></svg><span>New chat</span></button><div id="chats"></div><p class="soft" id="no-chats">Your chats will show here.</p></div>
   </div>
   <div class="screen" id="settings" hidden>
     <header>
-      <button class="icon" id="close-settings" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2>Settings</h2><span class="icon"></span>
+      <button class="icon" id="close-settings" type="button"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+      <h2>Settings</h2>
     </header>
     <form class="scroll" id="settings-form">
       <p class="soft">Changes are saved as you type.</p>
       <section class="card">
-      <h3>What it knows about you</h3>
+      <h3><svg class="i" aria-hidden="true"><use href="#i-you"/></svg>What it knows about you</h3>
       <div class="field"><label for="set-name">Agent's name</label><input id="set-name" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-you">What it calls you</label><input id="set-you" maxlength="30" autocomplete="off"></div>
       <div class="field"><label for="set-about">About you</label><textarea id="set-about" dir="auto" placeholder="For example: my work, where I live, my goals"></textarea></div>
       <div class="field"><label for="set-help">How it should help</label><textarea id="set-help" dir="auto" placeholder="For example: short answers, simple words, check my French"></textarea><small>Your name and these two texts are sent to the AI with each message, also when memory is off.</small></div>
       </section>
       <section class="card">
-      <h3>Memory</h3>
+      <h3><svg class="i" aria-hidden="true"><use href="#i-memory"/></svg>Memory</h3>
       <div class="field"><div class="switch"><label for="set-remember">Use memory</label><input id="set-remember" type="checkbox" role="switch"></div><small>When it's off, the agent saves nothing new and doesn't use the notes below.</small></div>
       <div class="field"><label for="set-memory">What it remembers</label><textarea id="set-memory" dir="auto" placeholder="Say &quot;remember that...&quot; in a chat and it shows here"></textarea><small>You can edit this. It's saved on this phone, and sent to the AI you use with each message while memory is on.</small></div>
       </section>
       <section class="card">
-      <h3>AI</h3>
+      <h3><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>AI</h3>
       <div class="field"><label for="set-ai">Which AI answers</label><select id="set-ai"><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
         <small id="note-gemini">Free, with daily limits. Google can use free chats to improve its products, so don't write passwords or client secrets. It can't search the web here.</small>
         <small id="note-claude">Paid from your Claude API credit. A Claude subscription doesn't pay for this.</small></div>
       <div class="field" id="key-field"><label id="saved-label">Key</label>
         <p class="keytext" id="saved-key" dir="ltr"></p>
-        <div class="row"><button class="plain" id="test-key" type="button">Test</button><button class="plain" id="show-key" type="button">Show</button><button class="plain" id="forget" type="button">Delete</button></div>
+        <div class="row"><button class="plain" id="test-key" type="button"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Test</span></button><button class="plain" id="show-key" type="button"><svg class="i" aria-hidden="true"><use href="#i-see"/></svg><span>Show</span></button><button class="plain" id="forget" type="button"><svg class="i" aria-hidden="true"><use href="#i-delete"/></svg><span>Delete</span></button></div>
         <small id="key-note" role="status"></small></div>
       <div class="field" id="model-field"><label for="set-model">Model</label><select id="set-model"></select><small>Smaller models, such as Flash-Lite and Haiku, are cheaper or allow more messages.</small></div>
       <div class="field" id="web-field"><div class="switch"><label for="set-web">Search the web</label><input id="set-web" type="checkbox" role="switch"></div><small>Anthropic charges extra for each search.</small></div>
       </section>
       <p class="error" id="settings-error" role="alert"></p>
-      <button id="done">Done</button>
+      <button id="done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Done</span></button>
       <section class="card" id="your-data">
-      <h3>Your data</h3>
+      <h3><svg class="i" aria-hidden="true"><use href="#i-export"/></svg>Your data</h3>
       <p class="soft">Deleting the app's icon from your iPhone can erase your chats and memory. Export them first.</p>
-      <div class="field"><button class="plain" id="export" type="button">Export everything (all chats + memory)</button><small>You see it first. Your keys are never in it. To share one chat, open it and use the share button at the top.</small></div>
-      <button class="plain danger" id="open-wipe" type="button">Delete all data</button>
+      <div class="field"><button class="plain" id="export" type="button"><svg class="i" aria-hidden="true"><use href="#i-export"/></svg><span>Export everything (all chats + memory)</span></button><small>You see it first. Your keys are never in it. To share one chat, open it and use the share button at the top.</small></div>
+      <button class="plain danger" id="open-wipe" type="button"><svg class="i" aria-hidden="true"><use href="#i-delete"/></svg><span>Delete all data</span></button>
       </section>
       <p class="soft" id="about-app" style="margin-top:18px"></p>
     </form>
   </div>
   <div class="screen" id="intro" hidden>
     <form class="scroll" id="intro-form" style="padding-top:calc(24px + env(safe-area-inset-top))">
-      <canvas class="globe" aria-hidden="true"></canvas>
       <p class="lead" id="intro-hi"></p>
       <p>Tell me about you once, and I'll know it in every chat.</p>
       <div class="field"><label for="in-you">What should I call you?</label><input id="in-you" maxlength="30" autocomplete="off"></div>
@@ -166,33 +161,33 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
   <div class="screen" id="choose" hidden>
     <header>
-      <button class="icon" id="close-choose" type="button" aria-label="Back to chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2>Share</h2><span class="icon"></span>
+      <button class="icon" id="close-choose" type="button"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+      <h2>Share</h2>
     </header>
     <div class="scroll">
       <div id="two">
-        <div class="field"><button id="pick-one" type="button">Share this chat</button><small>Only the chat you are in now.</small></div>
-        <div class="field"><button class="plain" id="pick-all" type="button">Share all chats</button><small id="how-many"></small></div>
+        <div class="field"><button id="pick-one" type="button"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Share this chat</span></button><small>Only the chat you are in now.</small></div>
+        <div class="field"><button class="plain" id="pick-all" type="button"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Share all chats</span></button><small id="how-many"></small></div>
         <p class="soft">You see the exact text before anything is sent. Your memory, "About you" and keys are never added.</p>
       </div>
       <div id="ask-all" role="alert" hidden>
         <p class="lead">This shares ALL your chats. Continue?</p>
         <p id="ask-many"></p>
-        <button class="danger-now" id="yes-all" type="button">Yes, show me the text</button>
-        <button class="plain" id="no-all" type="button" style="margin-top:12px">No, go back</button>
+        <button class="danger-now" id="yes-all" type="button"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><span>Yes, show me the text</span></button>
+        <button class="plain" id="no-all" type="button" style="margin-top:12px"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>No, go back</span></button>
       </div>
     </div>
   </div>
   <div class="screen" id="share" hidden>
     <header>
-      <button class="icon" id="close-share" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2 id="share-title"></h2><span class="icon"></span>
+      <button class="icon" id="close-share" type="button"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+      <h2 id="share-title"></h2>
     </header>
     <div class="scroll">
       <p id="share-what"></p>
       <p class="soft" id="share-care"></p>
-      <button id="share-go" type="button">Share</button>
-      <button class="plain" id="share-copy" type="button" style="margin-top:12px">Copy text</button>
+      <button id="share-go" type="button"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
+      <button class="plain" id="share-copy" type="button" style="margin-top:12px"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button>
       <p class="soft" id="share-note" role="status" style="margin-top:12px"></p>
       <h3>Exactly what will be shared</h3>
       <pre id="share-text" dir="auto" tabindex="0"></pre>
@@ -200,16 +195,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
   <div class="screen" id="wipe" hidden>
     <header>
-      <button class="icon" id="close-wipe" type="button" aria-label="Back to settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2>Delete all data</h2><span class="icon"></span>
+      <button class="icon" id="close-wipe" type="button"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+      <h2>Delete all data</h2>
     </header>
     <div class="scroll">
       <p class="lead">Delete everything?</p>
       <p>This erases your chats, memory, names, settings and API keys from this phone. You can't undo it.</p>
       <p class="soft">Your keys still exist in your Google or Claude account. Delete them there too if you don't need them.</p>
-      <div class="field"><button class="plain" id="export-first" type="button">Export everything first</button></div>
-      <button class="danger-now" id="wipe-now" type="button">Yes, delete everything</button>
-      <button class="plain" id="keep" type="button" style="margin-top:12px">No, keep my data</button>
+      <div class="field"><button class="plain" id="export-first" type="button"><svg class="i" aria-hidden="true"><use href="#i-export"/></svg><span>Export everything first</span></button></div>
+      <button class="danger-now" id="wipe-now" type="button"><svg class="i" aria-hidden="true"><use href="#i-delete"/></svg><span>Yes, delete everything</span></button>
+      <button class="plain" id="keep" type="button" style="margin-top:12px"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>No, keep my data</span></button>
     </div>
   </div>
 </main>
@@ -242,9 +237,8 @@ void main() {
   float glint = exp(-pow((p.x * .8 + p.y * .5 - (mod(time * .55, 4.) - 2.)) * 4.5, 2.));
   float light = clamp(.16 + .84 * smoothstep(-1.1, .8, p.z + .25), 0., 1.) * (.55 + .45 * seed.w);
   light *= .85 + .15 * sin(time * 2.5 + seed.y * 60.);
-  vec3 hue = mix(vec3(1., .74, .36), vec3(.62, .45, 1.), smoothstep(-.7, .7, p.y + p.x * .35));   // gold below, violet above
-  hue = mix(hue, vec3(1.), step(.72, seed.y) * .85);     // some points stay white
-  tint = vec4(mix(hue, vec3(1., .32, .5), glint), show * clamp(light + glint * .5, 0., 1.) * (1. - smoothstep(.6, 1., burst)));
+  vec3 hue = mix(vec3(.96, .93, .87), vec3(.86, .66, .28), step(.45, seed.y));   // warm white and gold
+  tint = vec4(mix(hue, vec3(1., .82, .45), glint), show * clamp(light + glint * .5, 0., 1.) * (1. - smoothstep(.6, 1., burst)));
 }
 </script>
 <script id="frag" type="x-shader">

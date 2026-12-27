@@ -6,10 +6,10 @@ No build step. `index.html` holds the pages, `opening.js` the animation, `agent.
 
 The agent uses the Gemini or Claude API with a key that is typed in the app and saved on the phone. Never put a key in this repository.
 
-- Rename: change "ysf" in `index.html` (title, app title tag, h1) and `manifest.webmanifest`.
+- Rename: change "ysf" in `index.html` (title, app title tag) and `manifest.webmanifest`.
 - Run locally: `python3 -m http.server`, then open http://localhost:8000
 - Add or rename a file: update the list in `sw.js` and raise the cache number.
 - After any change: raise the cache number in `sw.js` and `version` in `agent.js`.
 - Modes (instructions and examples): `MODES` in `agent.js`.
-- Colors: each mode has its own four in `MODES`; the rest is at the top of `agent.css`. `tile.svg` is the Moroccan star pattern.
+- Design: three colors (black, warm white, gold; red only for delete and warnings) at the top of `index.html`. Icons are the `<symbol>`s there: `i-` plus a name.
 - Models and limits: `CONFIG` at the top of `agent.js`.

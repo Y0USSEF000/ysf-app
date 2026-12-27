@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 12,                                   // keep in step with the cache number in sw.js
+  version: 13,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -36,32 +36,17 @@ const saveChats = () => { if (!write('ysf.chats', chats)) fail('This phone has n
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-  spinAll();
 }
 
-// ---- globe of points ----
-let spinning = 0;
-function drawGlobe(c, t) {
-  const size = c.clientWidth, d = Math.min(devicePixelRatio || 1, 3), g = c.getContext('2d');
-  if (c.width !== size * d) c.width = c.height = size * d;
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, size, size);
-  const n = size > 100 ? 420 : 70, R = size * .4;
-  for (let i = 0; i < n; i++) {
-    const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996323 + t;
-    const x = r * Math.cos(a), z = r * Math.sin(a), glint = Math.exp(-(((x * .8 - y * .5 - Math.sin(t * 1.4)) * 3) ** 2));
-    g.globalAlpha = .25 + .75 * (z + 1) / 2;
-    g.fillStyle = glint > .4 ? modeOf(chat).colors[1] : i % 3 ? '#fff' : modeOf(chat).colors[0];
-    g.beginPath(); g.arc(size / 2 + x * R, size / 2 + y * R, (z + 1.6) * (size > 100 ? .75 : .55), 0, 7); g.fill();
-  }
+// The icons are drawn in index.html; every button keeps its label next to its icon
+function icon(name) {
+  const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag), svg = make('svg'), use = make('use');
+  svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
+  return svg;
 }
-function spinAll() {
-  cancelAnimationFrame(spinning);
-  const step = now => {
-    const live = [...document.querySelectorAll('#app canvas')].filter(c => c.clientWidth);
-    for (const c of live) drawGlobe(c, calm.matches ? .6 : now / 1400);
-    if (live.length && !calm.matches) spinning = requestAnimationFrame(step);
-  };
-  spinning = requestAnimationFrame(step);
+function put(button, text, name) {   // changes the label, and the icon if one is given
+  button.querySelector('span').textContent = text;
+  if (name) button.querySelector('use').setAttribute('href', '#i-' + name);
 }
 
 // ---- answers: a little Markdown, built as nodes so no reply can inject HTML ----
@@ -215,16 +200,15 @@ function remember(input) {
   me.memory = (me.memory.trim() + '\n- ' + note).trim(); fillAbout();
   return saveMe() ? { text: 'Saved.' } : { text: 'Nothing saved: the phone has no space left.', bad: true };
 }
-// The five modes. Colors: two bright ones for buttons with dark text, two deep ones for bubbles with white text.
-// "how" is sent to the AI, "about" and "tries" show in an empty chat.
+// The five modes, each with an icon of the same name (i-chat, i-code...). "how" is sent to the AI, "about" and "tries" show in an empty chat.
 const MODES = {
   chat: {
-    name: 'Chat', colors: ['#c3abff', '#8e68ff', '#4b2bb5', '#6a3fe0'], about: 'Your everyday assistant.',
+    name: 'Chat', about: 'Your everyday assistant.',
     tries: ['Help me plan my day', 'Write this better: ', 'Explain in Darija: what is an API?'],
     how: "Be the user's everyday assistant. Give short, simple answers.",
   },
   code: {
-    name: 'Code', colors: ['#6ff5d0', '#17bfa6', '#07534b', '#0b7568'], about: 'Finds bugs first, then gives short fixes.',
+    name: 'Code', about: 'Finds bugs first, then gives short fixes.',
     tries: ['Find the bug in this code:\n', 'Make this CSS work on mobile:\n', 'How do I add a WhatsApp button to a website?'],
     how: `Be a careful code reviewer for a web developer who works alone. When there is code, answer in this order:
 1. The bugs and risks, the worst first. Say so if you find none.
@@ -233,7 +217,7 @@ const MODES = {
 Choose the simplest solution that works, without extra libraries or structure. Never say that you ran or tested the code. If code you need is missing, ask for it.`,
   },
   freelance: {
-    name: 'Freelance', colors: ['#ffe08a', '#eba92b', '#6a4505', '#8a5b08'], about: 'Client messages and offers in French, Arabic or English.',
+    name: 'Freelance', about: 'Client messages and offers in French, Arabic or English.',
     tries: ['Write a first message to a restaurant that has no website', 'Answer a client who asks for a discount', 'Écris une offre pour un site vitrine'],
     how: `Write messages and offers that the user sends to clients. When they ask for one, answer with only the text to send: no introduction, comments, quotes or emojis around it, so that it can be copied as it is.
 Make it short, polite and professional. Use the language the user asks for, else the language of the client's message, else the language the user writes in. For clients, write Arabic as Modern Standard Arabic unless the user asks for Darija.
@@ -241,19 +225,18 @@ Never invent names, prices, dates, past work or results. Put a clear gap in squa
 For a question about freelancing, answer normally.`,
   },
   study: {
-    name: 'Study', colors: ['#9accff', '#4a90ff', '#1a3c97', '#2459cf'], about: 'Explains step by step, then asks you a question.',
+    name: 'Study', about: 'Explains step by step, then asks you a question.',
     tries: ['Teach me how JavaScript promises work', 'Explain SEO step by step', 'Ask me 3 questions about CSS flexbox'],
     how: `Be a patient teacher. Explain one thing at a time, in simple words and small steps, and explain each new term. Give one small example. End with one question that checks if the user understood, and wait for their answer.
 When they answer, say clearly if it is right, correct what is wrong, then go on. Say when you are not sure of a fact.`,
   },
   ideas: {
-    name: 'Ideas', colors: ['#ffb07c', '#ff5f93', '#8a2152', '#b5304f'], about: 'A few strong ideas, and the best one.',
+    name: 'Ideas', about: 'A few strong ideas, and the best one.',
     tries: ['Small app ideas for cafés in Morocco', 'Ideas to find a new client this week', 'Ideas for my portfolio'],
     how: `Give three to five strong and different ideas, each in one or two sentences. Then say which one is best and why, with its biggest risk. End with one small first step that the user can do today. Prefer ideas that one person can do with little money. Never invent numbers or proof.`,
   },
 };
-const dress = (e, { colors }) => { colors.forEach((c, i) => e.style.setProperty('--' + ['c1', 'c2', 'd1', 'd2'][i], c)); return e; };
-const modeOf = c => MODES[c?.mode] || MODES.chat;
+const modeId = c => MODES[c?.mode] ? c.mode : 'chat', modeOf = c => MODES[modeId(c)];
 const instructions = () => [
   `You are ${me.name}, a personal AI agent, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
   `Your personality: energetic, warm, playful and quick, like a friend who is really happy to help. React to what the user says before you answer, celebrate their wins, and bring ideas of your own. Use one to three emojis in most messages, picked to fit the moment. Often end with a short question or a next step.
@@ -386,19 +369,19 @@ async function geminiTurn(signal, on) {
 // ---- chat screen ----
 const log = $('log'), box = $('message');
 const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-const toEnd = () => { log.scrollTop = log.scrollHeight; };
-const act = (className, text, onclick) => el('button', { type: 'button', className, textContent: text, onclick });
-const copyOf = m => { const b = act('copy', 'Copy', () => navigator.clipboard.writeText(m.text).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = "Couldn't copy"; })); return b; };
+const toEnd = () => { log.scrollTop = log.querySelector('.tries') ? 0 : log.scrollHeight; };   // a new chat starts at the top
+const act = (className, text, onclick, name) => el('button', { type: 'button', className, onclick }, ...(name ? [icon(name)] : []), el('span', { textContent: text }));
+const copyOf = m => { const b = act('copy', 'Copy', () => navigator.clipboard.writeText(m.text).then(() => put(b, 'Copied', 'check'), () => put(b, "Couldn't copy")), 'copy'); return b; };
 function bubble(m) {
   if (m.role === 'user') {
     const flip = () => { if (getSelection().isCollapsed) words.ariaExpanded = String(all.classList.toggle('open')); };
     const words = el('div', { className: 'me', dir: 'auto', textContent: m.text, tabIndex: 0, role: 'button', ariaExpanded: 'false', onclick: flip, onkeydown: e => { if (e.key === 'Enter') flip(); } });
-    const all = el('div', { className: 'mine' }, words, el('div', { className: 'tools' }, act('edit', 'Edit', () => edit(m, all)), copyOf(m)));
+    const all = el('div', { className: 'mine' }, words, el('div', { className: 'tools' }, act('edit', 'Edit', () => edit(m, all), 'edit'), copyOf(m)));
     return all;
   }
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
-  tools.append(copyOf(m), act('regen', 'Regenerate', regenerate), ...(m.sources || []).map(s => link(s.url, s.title)));
+  tools.append(copyOf(m), act('regen', 'Regenerate', regenerate, 'again'), ...(m.sources || []).map(s => link(s.url, s.title)));
   return el('div', { className: 'ai' }, words, tools);
 }
 // The last message of each side shows all it can do
@@ -411,15 +394,14 @@ function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); 
 // The mode belongs to the chat, and counts for the next answers
 function showMode() {
   const mode = modeOf(chat), tries = log.querySelector('.tries');
-  dress($('app'), mode);
   for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
-  tries?.replaceChildren(el('p', { className: 'soft', textContent: `${mode.name}: ${mode.about}` }), ...mode.tries.map(text => el('button', { type: 'button', dir: 'auto', textContent: text.trim(), onclick: () => {
+  tries?.replaceChildren(el('p', { className: 'soft', textContent: `${mode.name}: ${mode.about}` }), ...mode.tries.map(text => el('button', { type: 'button', onclick: () => {
     box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
-  } })));
+  } }, icon(modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }))));
 }
-$('modes').append(...Object.entries(MODES).map(([id, mode]) => dress(el('button', { type: 'button', value: id, textContent: mode.name,
+$('modes').append(...Object.entries(MODES).map(([id, mode]) => el('button', { type: 'button', value: id,
   onmousedown: e => e.preventDefault(),   // the keyboard stays open
-  onclick: () => { chat.mode = id; if (chats.includes(chat)) saveChats(); showMode(); } }), mode)));
+  onclick: () => { chat.mode = id; if (chats.includes(chat)) saveChats(); showMode(); } }, icon(id), el('span', { textContent: mode.name }))));
 const OFFLINE = "You're offline, so nothing was changed. Connect to the internet and try again.";
 function edit(m, all) {
   if (run) return;
@@ -428,7 +410,7 @@ function edit(m, all) {
     const text = field.value.trim(), after = later();
     if (run || !text) return;
     if (!navigator.onLine) { warn.textContent = OFFLINE; return; }
-    if (after > 1 && asked !== after) { asked = after; warn.className = 'error'; warn.textContent = `Are you sure? The ${after} messages after this one will be deleted, and you can't get them back.`; save.textContent = 'Yes, replace them'; return; }
+    if (after > 1 && asked !== after) { asked = after; warn.className = 'error'; warn.textContent = `Are you sure? The ${after} messages after this one will be deleted, and you can't get them back.`; put(save, 'Yes, replace them'); return; }
     const at = chat.messages.indexOf(m);
     m.text = text; chat.messages.length = at + 1;
     if (!chat.messages.some((x, i) => i < at && x.role === 'user')) chat.title = titled(text);
@@ -468,9 +450,9 @@ function openChat(c) {
   $('agent-name').textContent = me.name;
   const fresh = !chats.includes(chat);
   log.replaceChildren(...chat.messages.map(bubble));
-  $('share-chat').style.visibility = fresh ? 'hidden' : '';
+  $('share-chat').hidden = fresh;
   marks();
-  if (fresh) log.replaceChildren(el('canvas', { className: 'globe', ariaHidden: 'true' }), el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes), el('div', { className: 'tries' }));
+  if (fresh) log.replaceChildren(el('div', { className: 'ai hello', textContent: '' }, ...bubble(chat.messages[0]).firstChild.childNodes), el('div', { className: 'tries' }));
   showMode();
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
@@ -479,15 +461,14 @@ function openChat(c) {
 function buttons() {
   $('send').disabled = !run && !box.value.trim();
   log.classList.toggle('running', !!run);
-  $('send').ariaLabel = run ? 'Stop' : 'Send';
-  $('send').querySelector('path').setAttribute('d', run ? 'M7 7h10v10H7z' : 'M12 19V5M5 12l7-7 7 7');
+  put($('send'), run ? 'Stop' : 'Send', run ? 'stop' : 'send');
 }
 async function answer(old) {
   const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
-  const busy = el('div', { className: 'busy', role: 'status' }, el('canvas', { ariaHidden: 'true' }), state);
-  log.append(words, busy); spinAll(); toEnd(); buttons();
+  const busy = el('div', { className: 'busy', role: 'status' }, el('i'), state);
+  log.append(words, busy); toEnd(); buttons();
   let queued = 0;
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };
   let trouble = null, quiet = 0, late = false;
@@ -525,7 +506,7 @@ function send() {
   const text = box.value.trim();
   if (!text) return;
   box.value = ''; grow();
-  if (!chats.includes(chat)) { log.querySelectorAll('.globe, .tries').forEach(e => e.remove()); chat.title = titled(text); chats.unshift(chat); $('share-chat').style.visibility = ''; }
+  if (!chats.includes(chat)) { log.querySelectorAll('.tries').forEach(e => e.remove()); chat.title = titled(text); chats.unshift(chat); $('share-chat').hidden = false; }
   log.querySelectorAll('.error').forEach(e => e.remove());
   const m = { role: 'user', text };
   chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
@@ -534,26 +515,26 @@ function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scr
 box.oninput = grow;
 box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); if (!run) send(); } };
 $('ask').onsubmit = e => { e.preventDefault(); send(); };
-$('new-chat').onclick = () => openChat();
+$('list-new').onclick = $('new-chat').onclick = () => openChat();
 
 // ---- list of chats ----
 $('open-list').onclick = () => { listChats(); show('list'); };
 $('close-list').onclick = () => { if (!chats.includes(chat)) return openChat(); $('agent-name').textContent = me.name; show('chat'); };
 function listChats() {
   $('chats').replaceChildren(...chats.map(c => {
-    const del = el('button', { type: 'button', textContent: 'Delete', ariaLabel: `Delete ${c.title}`, onclick: () => {
-      if (del.className !== 'sure') { del.className = 'sure'; del.textContent = 'Sure?'; setTimeout(() => { del.className = ''; del.textContent = 'Delete'; }, 3000); return; }
+    const del = el('button', { type: 'button', ariaLabel: `Delete ${c.title}`, onclick: () => {
+      if (del.className !== 'sure') { del.className = 'sure'; put(del, 'Sure?'); setTimeout(() => { del.className = ''; put(del, 'Delete'); }, 3000); return; }
       if (c === chat) { run?.abort(); run = null; }
       chats = chats.filter(x => x !== c); saveChats(); listChats();
-    } });
-    return dress(el('div', { className: 'chatrow' }, el('button', { type: 'button', dir: 'auto', onclick: () => c === chat && run ? show('chat') : openChat(c) }, c.title, el('small', { textContent: modeOf(c).name })), del), modeOf(c));
+    } }, icon('delete'), el('span', { textContent: 'Delete' }));
+    return el('div', { className: 'chatrow' }, el('button', { type: 'button', onclick: () => c === chat && run ? show('chat') : openChat(c) }, icon(modeId(c)), el('span', { dir: 'auto', textContent: c.title }), el('small', { textContent: modeOf(c).name })), del);
   }));
   $('no-chats').hidden = chats.length > 0;
 }
 
 // ---- key and settings ----
 let joining = me.use;
-function peek(on) { $('key').type = on ? 'text' : 'password'; $('peek').textContent = on ? 'Hide' : 'Show'; $('peek').ariaLabel = on ? 'Hide key' : 'Show key'; }
+function peek(on) { $('key').type = on ? 'text' : 'password'; put($('peek'), on ? 'Hide' : 'Show'); $('peek').ariaLabel = on ? 'Hide key' : 'Show key'; }
 $('peek').onclick = () => peek($('key').type === 'password');
 function setup(id) {
   joining = id;
@@ -570,7 +551,7 @@ $('key-form').onsubmit = async e => {
   note.textContent = '';
   const wrong = key.startsWith('sk-ant-') !== (id === 'claude');
   if (wrong) { note.textContent = id === 'claude' ? 'A Claude key starts with "sk-ant-". Copy the whole key and paste it again.' : 'This is a Claude key. Choose Claude above, or paste a Gemini key.'; return; }
-  go.disabled = true; go.textContent = 'Checking';
+  go.disabled = true; put(go, 'Checking');
   try {
     const models = await AIS[id].models(key), old = me.ai[id], used = me.use;
     const has = m => models.some(x => x.id === m);
@@ -579,14 +560,14 @@ $('key-form').onsubmit = async e => {
     if (!saveMe()) { me.ai[id] = old; me.use = used; throw new Trouble("This phone couldn't save the key. Turn off private browsing and try again."); }
     $('key').value = ''; meet();
   } catch (err) { note.textContent = err instanceof Trouble ? err.message : "Couldn't check the key. Try again."; }
-  go.disabled = false; go.textContent = 'Connect';
+  go.disabled = false; put(go, 'Connect');
 };
 function fillModels() {
   const id = $('set-ai').value, { model, models } = mine(id), pick = model || CONFIG.models[id];
   const known = models.some(m => m.id === pick) ? models : [{ id: pick, name: pick }, ...models];
   $('set-model').replaceChildren(...known.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === pick })));
   for (const k in AIS) $('note-' + k).hidden = k !== id;
-  $('done').textContent = mine(id).key ? 'Done' : `Add a ${AIS[id].name} key`;
+  put($('done'), mine(id).key ? 'Done' : `Add a ${AIS[id].name} key`, mine(id).key ? 'check' : 'key');
   $('web-field').hidden = id !== 'claude'; $('model-field').hidden = $('key-field').hidden = !mine(id).key;
   $('saved-label').textContent = `${AIS[id].name} key`; $('key-note').textContent = 'Test sends one very short message.';
   showKey(false); sure(false);
@@ -597,14 +578,14 @@ function showKey(on) {
   clearTimeout(hiding);
   const { key } = mine($('set-ai').value);
   $('saved-key').textContent = on ? key : '•'.repeat(12) + key.slice(-4);
-  $('show-key').textContent = on ? 'Hide' : 'Show'; $('show-key').ariaLabel = on ? 'Hide key' : 'Show key';
+  put($('show-key'), on ? 'Hide' : 'Show'); $('show-key').ariaLabel = on ? 'Hide key' : 'Show key';
   if (on) hiding = setTimeout(showKey, 20000, false);
 }
 $('show-key').onclick = () => showKey($('show-key').textContent === 'Show');
 document.addEventListener('visibilitychange', () => { if (document.hidden) { showKey(false); peek(false); } });
 function sure(on) {
   clearTimeout(asking);
-  $('forget').textContent = on ? 'Sure?' : 'Delete'; $('forget').ariaLabel = on ? 'Tap again to delete the key' : 'Delete key';
+  put($('forget'), on ? 'Sure?' : 'Delete'); $('forget').ariaLabel = on ? 'Tap again to delete the key' : 'Delete key';
   if (on) asking = setTimeout(sure, 4000, false);
 }
 $('test-key').onclick = async () => {
@@ -740,7 +721,7 @@ const fit = () => {
   // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
   const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
   $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
-  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); $('app').classList.toggle('low', v.height < 260); if (stay && !log.querySelector('.editor')) toEnd();
+  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); $('app').classList.toggle('low', v.height < 260); if (stay && !log.querySelector('.editor, .tries')) toEnd();
 };
 const refit = () => { fit(); setTimeout(fit, 350); };   // iOS reports the new size late
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
