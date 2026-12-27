@@ -80,6 +80,12 @@
 .tools a{display:inline-block;padding:8px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app .tools button{gap:6px;width:auto;min-width:44px;min-height:44px;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:16px;font-weight:500}
 .tools .i{width:18px;height:18px}
+/* Where a searched answer comes from */
+.found{margin:4px 0 6px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.found p{display:flex;gap:8px;margin:0 0 4px;color:var(--soft)}
+.found .i{width:18px;height:18px;margin-top:2px;color:var(--violet)}
+.found>a{display:block;padding:9px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.found>div{margin:8px 0;overflow-x:auto}
 /* What can be done with a message: always there on the last one, after a tap on older ones */
 .mine .tools{display:none;justify-content:flex-end}
 .mine:is(.last,.open) .tools{display:flex}
@@ -116,9 +122,12 @@
 #ask{display:flex;align-items:flex-end;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 #ask textarea{flex:1;min-width:0;min-height:60px;max-height:140px;padding:17px 20px;border:1px solid transparent;border-radius:30px;background:var(--glass);box-shadow:var(--glow);color:var(--white);font:400 17px/1.4 system-ui,sans-serif;resize:none}
 #app :is(.field,#ask) :is(input,textarea)::placeholder{color:#a99dd6;opacity:1}
-#app #ask #add{width:54px;min-width:54px;gap:2px;border:1px solid transparent;border-radius:27px;background:var(--glass);box-shadow:var(--glow);font-weight:500}
-#more{margin:8px 12px 0;padding:12px;border:1px solid transparent;border-radius:26px;background:var(--glass);box-shadow:var(--glow)}
-#more p{margin:10px 4px 0;color:var(--soft);font-size:15px;line-height:1.35}
+#app #ask :is(#add,#search){width:54px;min-width:54px;padding:0;gap:2px;border:1px solid transparent;border-radius:27px;background:var(--glass);box-shadow:var(--glow);font-weight:500}
+#app #ask #search[aria-pressed=true]{background:var(--main);box-shadow:0 0 18px #8b5cf6cc;font-weight:700}
+#app #ask button:disabled{color:var(--soft)}
+:is(#more,#ask-search){margin:8px 12px 0;padding:12px;border:1px solid transparent;border-radius:26px;background:var(--glass);box-shadow:var(--glow)}
+#ask-search .row{margin-top:12px}#ask-search p{margin:0 4px!important}
+:is(#more,#ask-search) p{margin:10px 4px 0;color:var(--soft);font-size:15px;line-height:1.35}
 #tray{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px;border:1px solid transparent;border-radius:24px;background:var(--glass);box-shadow:var(--glow)}
 #thumb{flex:none;width:64px;height:64px;border-radius:16px;object-fit:cover}
 #tray-icon{flex:none;display:flex;padding-left:8px;color:var(--violet)}
@@ -132,11 +141,11 @@
 .strip #ask{padding-bottom:20px}
 .typing #ask textarea{max-height:min(140px,var(--vh) - 216px)}   /* a long text never pushes Send under the keyboard */
 /* With the keyboard open, a photo or the Add menu takes the place of the modes */
-.typing:has(:is(#tray,#more):not([hidden])) #modes{display:none}
+.typing:has(:is(#tray,#more,#ask-search):not([hidden])) #modes{display:none}
 /* Sideways with the keyboard open: keep the little room for the message box */
 .low #modes,.low #more p,.low header span{display:none}.low #log{padding-block:0}.low #ask{padding-block:4px}.low #ask textarea{max-height:72px}#app.low header .icon{height:40px}
 
 #share-text{margin:0;padding:16px;border:1px solid transparent;border-radius:24px;background:var(--glass);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
 #edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 @media (prefers-reduced-motion:reduce){#app *,#app ::after{animation:none!important;transition:none!important}}
-@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}.screen header{gap:5px;padding-inline:8px}#app .icon{min-width:51px;padding:0 2px}#chat header h2{padding-inline:0;font-size:23px}#ask{gap:6px;padding-inline:8px}#ask textarea{padding-inline:14px}}
+@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}.screen header{gap:5px;padding-inline:8px}#app .icon{min-width:51px;padding:0 2px}#chat header h2{padding-inline:0;font-size:23px}#ask{gap:5px;padding-inline:8px}#app #ask :is(#add,#search){width:50px;min-width:50px;font-size:14px}#ask textarea{padding-inline:14px}}

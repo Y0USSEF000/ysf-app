@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 22,                                   // keep in step with the cache number in sw.js
+  version: 23,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -282,16 +282,20 @@ When they answer, say clearly if it is right, correct what is wrong, then go on.
   },
 };
 const modeId = c => MODES[c?.mode] ? c.mode : 'chat', modeOf = c => MODES[modeId(c)];
-const instructions = () => [
+// "search": the user pressed Search for this message. "save": the AI has its memory tools (Gemini has none while it searches)
+const instructions = (search = false, save = true) => [
   `You are ${me.name}, a personal AI agent, in an app on the user's iPhone. Today is ${new Date().toDateString()}.`,
   `Your personality: energetic, warm, playful and quick, like a friend who is really happy to help. React to what the user says before you answer, celebrate their wins, and bring ideas of your own. Use one to three emojis in most messages, picked to fit the moment. Often end with a short question or a next step.
 Turn the energy down and skip the emojis when the user is sad, worried or angry, or the subject is serious. Leave emojis out of code, and out of texts you write for someone else, unless the user wants them. Energy never replaces honesty: say so when you don't know, and when an idea has a problem.`,
   'Reply in the language the user writes in, including Moroccan Darija in Arabic or Latin letters. Keep answers short and easy to read on a phone, unless they ask for more. Avoid tables.',
+  search ? "The user turned web search on for this message. Search the web before you answer, with one short query. Say in your answer what comes from the search. If the results don't answer the question, say so. Never write sources or links yourself: the app shows the real ones under your answer."
+    : !(me.use === 'claude' && me.web) && "You can't search the web in this message. If the answer depends on recent facts, such as news, prices or scores, say that it may be out of date and that they can press Search next to the message box and ask again. Never pretend that you searched.",
+  !save && "You can't save anything to memory in this message. If they ask you to, tell them to ask again with Search off.",
   !me.remember && "The user turned your memory off, so you can't save anything and you don't see your saved notes. If they ask you to remember something, say that memory is off and can be turned on in Settings.",
   "The user can send photos, such as an exercise, a screenshot or a document. Read the photo first. If it shows an exercise, solve it step by step and explain it, in the language the user writes in, or else the language of the exercise. If a part can't be read, say which part and ask for a clearer photo; never guess it.",
   "You can't create images yourself. If the user wants one, tell them to press Add next to the message box, then Create image.",
-  me.remember && !me.you && "You don't know the user's name. Don't ask for it: the app already did. If they tell you, save it with save_names.",
-  me.remember && !me.memory.trim() && 'You have no saved notes about the user yet. Save lasting facts they mention with remember, but don\'t question them about themselves.',
+  save && me.remember && !me.you && "You don't know the user's name. Don't ask for it: the app already did. If they tell you, save it with save_names.",
+  save && me.remember && !me.memory.trim() && 'You have no saved notes about the user yet. Save lasting facts they mention with remember, but don\'t question them about themselves.',
   me.you && `The user's name: ${me.you}.`,
   `You are in ${modeOf(chat).name} mode now. ${modeOf(chat).how}\nWhere this differs from your personality or from your earlier answers in this chat, follow the mode. What the user wrote about how to help them comes first.`,
   me.about.trim() && `What the user wrote about themselves:\n${me.about.trim()}`,
@@ -313,7 +317,13 @@ async function stream(body, signal, on) {
   let stop = null, container = null;
   const take = e => {
     if (e.type === 'message_start') container = e.message.container?.id ?? null;
-    else if (e.type === 'content_block_start') { blocks[e.index] = { ...e.content_block }; json[e.index] = ''; on.block?.(blocks[e.index]); }
+    else if (e.type === 'content_block_start') { blocks[e.index] = { ...e.content_block }; json[e.index] = ''; on.block?.(blocks[e.index]);
+      const found = e.content_block;
+      if (found.type === 'web_search_tool_result') {
+        if (Array.isArray(found.content)) on.searched(found.content.length > 0);
+        else if (found.content?.error_code !== 'max_uses_exceeded') on.searched(false, found.content?.error_code === 'too_many_requests' ? 'There were too many searches. Wait a minute.' : 'The search service did not answer.');
+      }
+    }
     else if (e.type === 'content_block_delta') {
       const b = blocks[e.index], d = e.delta;
       if (d.type === 'text_delta') { b.text += d.text; on.text(d.text); }
@@ -355,18 +365,22 @@ async function history() {
   }
   return out;
 }
+const asksSearch = () => !!chat.messages.at(-1)?.search;
 // One turn: keeps going while Claude searches the web or saves to memory
 async function claudeTurn(signal, on) {
-  const body = { model: mine('claude').model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(), tools: tools() };
+  const body = { model: mine('claude').model, max_tokens: 16000, cache_control: { type: 'ephemeral' }, system: instructions(asksSearch()), tools: tools() };
+  const search = asksSearch();
   body.messages = (await history()).map(({ role, content, images }) => ({ role, content: !images.length ? content :
     [...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.data } })), { type: 'text', text: content }] }));
-  if (me.web) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
+  if (search) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 1, allowed_callers: ['direct'] });
+  else if (me.web) body.tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
   for (let round = 0; round < 8; round++) {
     let r;
     try { r = await stream(body, signal, on); }
     catch (e) {
       // Web search can be off for the account, or missing on an old model: answer without it
-      if (round || !me.web || !/web.?search/i.test(e.said || '')) throw e;
+      if (round || !search && !me.web || !/web.?search/i.test(e.said || '')) throw e;
+      if (search) { on.searched(false, 'Web search is off for your Claude account or this model.'); body.system = instructions(); }
       body.tools = tools(); r = await stream(body, signal, on);
     }
     if (r.container) body.container = r.container;
@@ -385,30 +399,50 @@ async function claudeTurn(signal, on) {
   throw new Trouble('This took too many steps, so I stopped. Try a smaller question.');
 }
 
-// The same for Gemini. Its free tier has no web search, so it gets only the memory tools.
+// The same for Gemini. A message has either Google search or the memory tools: not every model takes both.
 async function geminiTurn(signal, on) {
+  let search = asksSearch();
   const body = {
-    systemInstruction: { parts: [{ text: instructions() }] },
+    systemInstruction: { parts: [{ text: instructions(search, !search) }] },
     contents: (await history()).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [...m.images.map(i => ({ inlineData: { mimeType: i.type, data: i.data } })), { text: m.content }] })),
-    ...(me.remember && { tools: [{ functionDeclarations: tools().map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }] }),
+  };
+  const memory = me.remember && [{ functionDeclarations: tools().map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }];
+  if (search) body.tools = [{ google_search: {} }]; else if (memory) body.tools = memory;
+  const normal = why => {   // search did not work: ask again without it, and say so
+    search = false; on.searched(false, why);
+    body.systemInstruction.parts[0].text = instructions();
+    if (memory) body.tools = memory; else delete body.tools;
   };
   for (let round = 0; round < 8; round++) {
-    const res = await call('gemini', `models/${encodeURIComponent(mine('gemini').model)}:streamGenerateContent?alt=sse`, mine('gemini').key, { method: 'POST', signal, body: JSON.stringify(body) });
+    let res;
+    try { res = await call('gemini', `models/${encodeURIComponent(mine('gemini').model)}:streamGenerateContent?alt=sse`, mine('gemini').key, { method: 'POST', signal, body: JSON.stringify(body) }); }
+    catch (e) {
+      if (!search || ![400, 403, 429].includes(e.status)) throw e;
+      normal(e.status !== 429 ? "This key or model can't use Google search." : /limit: 0\b|free.?tier/i.test(e.said + e.details) ? "Google search is not in Google's free plan. Turn on billing for your key in Google AI Studio to use it." : 'You reached a Google limit, or billing is off for your key.');
+      continue;
+    }
     const parts = [];   // sent back exactly as received: they carry Gemini's thought signatures
-    let end = null, blocked = false;
+    let end = null, blocked = false, wrote = false;
     await events(res, on, e => {
       if (e.error) throw new Trouble('Gemini stopped in the middle. Try again. ' + (e.error.message || ''));
       if (e.promptFeedback?.blockReason) blocked = true;
       const c = e.candidates?.[0];
       for (const p of c?.content?.parts || []) {
         parts.push(p);
-        if (p.text && !p.thought) on.text(p.text);
+        if (p.text && !p.thought) { wrote = true; on.text(p.text); }
         if (p.functionCall) on.block({ type: 'tool_use' });
+      }
+      const g = search && c?.groundingMetadata;
+      if (g) {
+        for (const { web } of g.groundingChunks || []) if (web?.uri) on.source({ url: web.uri, title: web.title });
+        if (g.webSearchQueries?.length) on.searched(true);
+        if (g.searchEntryPoint?.renderedContent) on.suggest(g.searchEntryPoint.renderedContent);
       }
       end = c?.finishReason || end;
     });
     if (blocked || /SAFETY|BLOCKLIST|PROHIBITED|SPII|RECITATION/.test(end)) throw new Trouble('Gemini declined to answer this. Try to ask in another way.');
     if (!end) throw new Trouble('The connection was cut. Try again.');
+    if (search && !wrote) { normal('Google search gave no answer.'); continue; }
     if (end === 'MAX_TOKENS') { on.text('\n\n(The answer was too long and stops here.)'); return; }
     if (end !== 'STOP') throw new Trouble('Gemini could not finish this answer. Try again.');
     const calls = parts.filter(p => p.functionCall).map(p => p.functionCall);
@@ -457,6 +491,24 @@ const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 const toEnd = () => { log.scrollTop = log.querySelector('.tries') ? 0 : log.scrollHeight; };   // a new chat starts at the top
 const act = (className, text, onclick, name) => el('button', { type: 'button', className, onclick }, ...(name ? [icon(name)] : []), el('span', { textContent: text }));
 const copyOf = m => { const b = act('copy', 'Copy', () => navigator.clipboard.writeText(m.text).then(() => put(b, 'Copied', 'check'), () => put(b, "Couldn't copy")), 'copy'); return b; };
+// Where a searched answer comes from: the sources the AI service sent, never links that the AI wrote
+const suggestions = new WeakMap();   // Google's own search links, only for the answers of now: they are not saved
+function foundNote(m) {
+  const { ok, why, by } = m.found, list = m.sources || [], from = by === 'gemini' ? 'Google search' : 'web search';
+  const box = el('div', { className: 'found' + (ok ? '' : ' none') }, el('p', {}, icon('globe'), el('span', { textContent:
+    ok && list.length ? `From ${from}. Sources:` : ok ? `Used ${from}, but no sources came back. Check this answer yourself.` : `Search did not work, so this answer is not from the web. ${why || 'Nothing was found.'}` })));
+  if (ok) for (const s of list.slice(0, 8)) box.append(link(s.url, s.title));
+  const html = suggestions.get(m);
+  if (ok && html) {   // Google asks apps to show this part as it is. Only its look and its Google links are let in.
+    const page = new DOMParser().parseFromString(html, 'text/html'), host = el('div');
+    for (const e of page.querySelectorAll('script,iframe,object,embed,link,meta,base,form,img,foreignObject')) e.remove();
+    for (const e of page.querySelectorAll('*')) for (const { name, value } of [...e.attributes]) if (/^on|href|src/i.test(name) && !(name === 'href' && /^https:\/\/([\w-]+\.)*google\.com\//.test(value))) e.removeAttribute(name);
+    for (const a of page.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    host.attachShadow({ mode: 'open' }).append(...page.querySelectorAll('style'), ...page.body.childNodes);
+    box.append(host);
+  }
+  return box;
+}
 // An image in the chat. Its place is reserved before it is loaded, so that nothing jumps.
 function picture({ id, w, h }, made) {
   const img = el('img', { alt: made ? 'Image created by Gemini' : 'Your photo', width: w, height: h });
@@ -481,8 +533,9 @@ function bubble(m) {
   }
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
+  if (m.found) words.append(foundNote(m));
   if (m.image) { const img = picture(m.image, true); words.prepend(img); tools.append(keepIt(img)); }
-  tools.append(...(m.text ? [copyOf(m)] : []), act('regen', 'Regenerate', regenerate, 'again'), ...(m.sources || []).map(s => link(s.url, s.title)));
+  tools.append(...(m.text ? [copyOf(m)] : []), act('regen', 'Regenerate', regenerate, 'again'), ...(m.found ? [] : (m.sources || []).map(s => link(s.url, s.title))));
   return el('div', { className: 'ai' }, specs(false), words, tools);
 }
 // The last message of each side shows all it can do
@@ -556,13 +609,13 @@ function openChat(c) {
   marks();
   if (fresh) log.replaceChildren(el('div', { className: 'meet' }, logo, el('div', { className: 'ai hello' }, icon('ticks'), ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
   showMode();
-  show('chat'); more(false); tray(); toEnd();
+  show('chat'); more(false); setSearch(seek && !!me.searchSeen?.[me.use]); tray(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
   if (chat.messages.at(-1)?.cut) fail('This answer was cut.', true);
 }
 function buttons() {
   $('send').disabled = !run && !box.value.trim() && !(adding.photo && !adding.busy);
-  $('add').disabled = !!run;
+  $('add').disabled = $('search').disabled = !!run;
   log.classList.toggle('running', !!run);
   put($('send'), run ? 'Stop' : adding.draw ? 'Create' : 'Send', run ? 'stop' : adding.draw ? 'draw' : 'send');
 }
@@ -575,7 +628,7 @@ function tray() {
   if (photo) $('thumb').src = photo.url; else $('thumb').removeAttribute('src');
   $('tray-note').textContent = note || (photo ? `Your photo. It is sent only to ${AIS[me.use].name}.` : draw ? 'Create an image with Gemini. Google charges a few cents for each one.' : '');
   $('tray-note').className = settings || note && !adding.busy ? 'error' : '';
-  box.placeholder = draw ? 'Describe it' : 'Ask me anything';
+  box.placeholder = draw ? 'Describe it' : innerWidth < 360 ? 'Ask me' : 'Ask me anything';
   buttons(); if (stay && !log.querySelector('.tries')) toEnd();
 }
 function add(what = {}) {   // replaces what was there
@@ -583,17 +636,32 @@ function add(what = {}) {   // replaces what was there
   Object.assign(adding, { photo: null, draw: false, busy: false, note: '', settings: false }, what); tray();
 }
 function more(on) {
+  if (on) $('ask-search').hidden = true;
   $('more').hidden = !on; $('add').ariaExpanded = String(on);
   if (on) $('more-note').textContent = `A photo is made smaller, loses its location, and goes only to ${AIS[me.use].name}. ${me.use === 'gemini' ? 'On the free plan, Google can use it to improve its products. ' : ''}Creating an image is not free: Google charges a few cents each time.`;
 }
-function startDraw() { const no = cantDraw(); add(no ? { note: no, settings: true } : { draw: true }); }
-for (const id of ['add', 'add-photo', 'add-draw', 'tray-off']) $(id).onmousedown = e => e.preventDefault();   // the keyboard stays open
+// Google search, for one message at a time
+let seek = false;
+function setSearch(on) { seek = on; $('search').ariaPressed = String(on); $('ask-search').hidden = true; if (on && (adding.draw || adding.settings)) add(); }
+function askSearch() {   // the first time with each AI: what it costs
+  more(false);
+  $('search-about').textContent = me.use === 'gemini'
+    ? "Your question goes to Google Search, and the answer shows its sources. Google's free plan does not include search: your key needs billing. With billing, 5,000 searches a month are free, then $14 for 1,000 (December 2026). One question can use more than one search. With billing on, normal messages can cost money too."
+    : 'Claude searches the web once and shows its sources. It costs $10 for 1,000 searches (December 2026), plus the text it reads, from your Claude credit.';
+  $('ask-search').hidden = false;
+  box.blur();   // makes room for the text
+}
+$('search').onclick = () => { if (seek) setSearch(false); else if (me.searchSeen?.[me.use]) { more(false); setSearch(true); } else if ($('ask-search').hidden) askSearch(); else setSearch(false); };
+$('search-yes').onclick = () => { me.searchSeen = { ...me.searchSeen, [me.use]: 1 }; saveMe(); setSearch(true); };
+$('search-no').onclick = () => setSearch(false);
+function startDraw() { setSearch(false); const no = cantDraw(); add(no ? { note: no, settings: true } : { draw: true }); }
+for (const id of ['add', 'add-photo', 'add-draw', 'tray-off', 'search', 'search-yes', 'search-no']) $(id).onmousedown = e => e.preventDefault();   // the keyboard stays open
 $('add').onclick = () => more($('more').hidden);
 $('add-photo').onclick = () => { more(false); $('photo').value = ''; $('photo').click(); };
 $('add-draw').onclick = () => { more(false); startDraw(); if (adding.draw) box.focus(); };
 $('tray-off').onclick = () => { plain = box.value.trim(); add(); };
 $('tray-settings').onclick = () => { add(); $('open-settings').click(); };
-log.addEventListener('pointerdown', () => more(false));
+log.addEventListener('pointerdown', () => { more(false); $('ask-search').hidden = true; });
 $('chat').addEventListener('keydown', e => { if (e.key === 'Escape') more(false); });
 let picking = 0;
 $('photo').onchange = async () => {
@@ -607,9 +675,9 @@ $('photo').onchange = async () => {
 };
 
 async function answer(old) {
-  const job = run = new AbortController(), here = chat, draw = !!here.messages.at(-1)?.draw;
+  const job = run = new AbortController(), here = chat, draw = !!here.messages.at(-1)?.draw, search = !!here.messages.at(-1)?.search, by = me.use;
   const reply = { role: 'assistant', text: '', sources: [] };
-  const words = el('div', { className: 'ai' }), state = el('span', { textContent: draw ? 'Creating the image. This can take a minute' : 'Thinking' });
+  const words = el('div', { className: 'ai' }), state = el('span', { textContent: draw ? 'Creating the image. This can take a minute' : !search ? 'Thinking' : by === 'gemini' ? 'Searching Google' : 'Searching the web' });
   const busy = el('div', { className: 'busy', role: 'status' }, specs(true), state);
   log.append(words, busy); toEnd(); buttons();
   let queued = 0;
@@ -623,6 +691,8 @@ async function answer(old) {
   try {
     await (draw ? drawTurn : AIS[me.use].turn)(job.signal, {
       alive,
+      searched: (ok, why) => { if (!search) return; reply.found = { ok: ok || !!reply.found?.ok, by, ...(why && !ok && { why }) }; if (!ok) state.textContent = 'Search did not work. Answering without it'; },
+      suggest: html => suggestions.set(reply, html),
       image: (blob, size) => { made = { blob, size }; },
       text: t => { reply.text += t; state.textContent = 'Writing'; queued ||= requestAnimationFrame(paint); },
       block: b => { if (b.type === 'server_tool_use') state.textContent = 'Searching the web'; if (b.type === 'tool_use') state.textContent = 'Saving to memory'; },
@@ -641,6 +711,7 @@ async function answer(old) {
     try { await pictures.keep(reply.image.id, made.blob); } catch { full = true; }
     if (!chats.includes(here)) pictures.drop([reply.image.id]);   // the chat was deleted meanwhile
   }
+  if (search && reply.text) reply.found ??= { ok: false, by, why: 'The AI answered without searching.' };
   const back = old && (trouble || !reply.text && !reply.image) && chats.includes(here);
   if (back) { here.messages.push(old); saveChats(); reply.text = ''; }
   if (trouble && reply.text) reply.cut = true;
@@ -657,12 +728,12 @@ async function send() {
   const text = box.value.trim(), { photo, draw, busy } = adding, here = chat;
   if (busy || !text && !photo) return;
   more(false);
-  if (!photo && !draw && text !== plain && wantsImage(text)) {   // asks first, because it costs money
+  if (!photo && !draw && !seek && text !== plain && wantsImage(text)) {   // asks first, because it costs money
     plain = text; startDraw();
     if (adding.draw) { adding.note = ''; $('tray-note').textContent = 'Press Create to make this image. Google charges a few cents. For a normal answer, press Remove.'; }
     return;
   }
-  const m = { role: 'user', text, ...(draw && { draw: true }) };
+  const m = { role: 'user', text, ...(draw ? { draw: true } : seek && { search: true }) };
   if (photo) {
     m.image = { id: crypto.randomUUID(), w: photo.w, h: photo.h }; adding.busy = true; buttons();
     try { await pictures.keep(m.image.id, photo.blob); }
@@ -670,7 +741,7 @@ async function send() {
     adding.busy = false;
     if (chat !== here || run) { pictures.drop([m.image.id]); tray(); return; }
   }
-  box.value = ''; plain = ''; add(); grow();
+  box.value = ''; plain = ''; setSearch(false); add(); grow();
   if (!chats.includes(chat)) { log.querySelectorAll('.tries').forEach(e => e.remove()); chat.title = titled(text) || 'Photo'; chats.unshift(chat); $('share-chat').hidden = false; }
   log.querySelectorAll('.error').forEach(e => e.remove());
   chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
