@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 14,                                   // keep in step with the cache number in sw.js
+  version: 15,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -44,8 +44,8 @@ function icon(name) {
   svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
   return svg;
 }
-const world = $('buddy').cloneNode(true); world.removeAttribute('id');   // yssf, before the opening takes the first one away
-const face = () => { const f = icon('chat'); f.setAttribute('class', 'face'); f.firstChild.setAttribute('href', '#face'); return f; };
+const logo = $('logo').cloneNode(true); logo.removeAttribute('id');   // copied before the opening takes the first one away
+const specs = () => { const s = icon('chat'); s.setAttribute('class', 'specs'); s.firstChild.setAttribute('href', '#specs'); return s; };
 function put(button, text, name) {   // changes the label, and the icon if one is given
   button.querySelector('span').textContent = text;
   if (name) button.querySelector('use').setAttribute('href', '#i-' + name);
@@ -384,7 +384,7 @@ function bubble(m) {
   const words = el('div'), tools = el('div', { className: 'tools' });
   markdown(words, m.text);
   tools.append(copyOf(m), act('regen', 'Regenerate', regenerate, 'again'), ...(m.sources || []).map(s => link(s.url, s.title)));
-  return el('div', { className: 'ai' }, face(), words, tools);
+  return el('div', { className: 'ai' }, specs(), words, tools);
 }
 // The last message of each side shows all it can do
 function marks() {
@@ -454,7 +454,7 @@ function openChat(c) {
   log.replaceChildren(...chat.messages.map(bubble));
   $('share-chat').hidden = fresh;
   marks();
-  if (fresh) log.replaceChildren(el('div', { className: 'meet' }, world, el('div', { className: 'ai hello' }, ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
+  if (fresh) log.replaceChildren(el('div', { className: 'meet' }, logo, el('div', { className: 'ai hello' }, ...bubble(chat.messages[0]).children[1].childNodes)), el('div', { className: 'tries' }));
   showMode();
   show('chat'); buttons(); toEnd();
   if (chat.messages.at(-1)?.role === 'user') fail('This message has no answer yet.', true);
@@ -469,7 +469,7 @@ async function answer(old) {
   const job = run = new AbortController(), here = chat;
   const reply = { role: 'assistant', text: '', sources: [] };
   const words = el('div', { className: 'ai' }), state = el('span', { textContent: 'Thinking' });
-  const busy = el('div', { className: 'busy', role: 'status' }, face(), state);
+  const busy = el('div', { className: 'busy', role: 'status' }, specs(), state);
   log.append(words, busy); toEnd(); buttons();
   let queued = 0;
   const paint = () => { queued = 0; const stay = atEnd(); markdown(words, reply.text); if (stay) toEnd(); };

@@ -4,23 +4,20 @@
 .i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app button{display:flex;align-items:center;justify-content:center;gap:10px}
 
-/* yssf: a world with glasses, big (.buddy) and small (.face) */
-.buddy,.face{fill:none;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-.world{fill:var(--card);stroke:var(--gold);stroke-width:4}
-.lines{stroke:#6e5929;stroke-width:2}
-.specs{fill:var(--black);stroke:var(--white);stroke-width:4}
-.arm{stroke:var(--gold);stroke-width:5}
-.smile{fill:var(--black);stroke:var(--white);stroke-width:4}
-.dot{fill:var(--white)}
-.face{flex:none;width:32px;height:32px}
-symbol .world{stroke-width:2.5}symbol .specs{stroke-width:2.2}
-.ai>.face{position:absolute;left:14px;top:-18px}
-.buddy{animation:sway 3s ease-in-out infinite alternate;transform-origin:44% 95%}
-.buddy .eyes{animation:blink 5s infinite;transform-origin:62px 55px}
-.buddy .wave{animation:wave 5s ease-in-out infinite;transform-origin:108px 74px}
-@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
-@keyframes blink{0%,40%,46%,100%{transform:none}43%{transform:scaleY(.1)}60%,72%{transform:translateX(4px)}78%,90%{transform:translateX(-4px)}}
-@keyframes wave{0%,20%,100%{transform:none}5%,15%{transform:rotate(-16deg)}10%{transform:rotate(12deg)}}
+/* The logo: gold glasses, big (.logo) and tiny (.specs) */
+.logo,.specs{fill:none;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.frame{stroke:var(--gold);stroke-width:8}
+.lens{fill:var(--card)}
+.shine{stroke:var(--white);stroke-width:5}
+.spark{fill:var(--white)}
+symbol .frame{stroke-width:3}symbol .shine{stroke-width:1.8}
+.specs{flex:none;width:44px;height:24px}
+.ai>.specs{position:absolute;left:14px;top:-13px}
+.logo{animation:float 3.2s ease-in-out infinite alternate}
+.spark{animation:twinkle 4s ease-in-out infinite;transform-origin:129px 49px}
+@keyframes float{from{transform:perspective(500px) translateY(3px) rotateY(-16deg) rotate(-2deg)}to{transform:perspective(500px) translateY(-5px) rotateY(16deg) rotate(2deg)}}
+@keyframes twinkle{0%,50%,100%{transform:none}25%{transform:scale(.35) rotate(45deg)}}
+@keyframes nod{from{transform:rotate(-6deg)}to{transform:translateY(-3px) rotate(6deg)}}
 
 /* Screens */
 .screen{height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
@@ -106,14 +103,14 @@ symbol .world{stroke-width:2.5}symbol .specs{stroke-width:2.2}
 .editor p{margin:8px 0;color:var(--soft);font-size:15px}
 .editor p.error{color:var(--red)}
 .busy{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:16px;margin-bottom:18px}
-.busy .face{animation:sway 1.2s ease-in-out infinite alternate}
+.busy .specs{animation:nod .9s ease-in-out infinite alternate}
 
 /* Empty chat */
 .meet{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.meet .buddy{flex:none;width:112px}
+.meet .logo{flex:none;width:112px}
 #app .hello{position:relative;flex:1;min-width:0;margin:0;padding:14px 16px 0;border-radius:22px;background:var(--card);border:1px solid var(--line);font-size:19px;line-height:1.35}
 .hello::before{content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;margin-top:-7px;background:inherit;border:solid var(--line);border-width:0 0 1px 1px;transform:rotate(45deg)}
-.typing .buddy{display:none}.typing .hello::before{display:none}
+.typing .logo{display:none}.typing .hello::before{display:none}
 #app .tries button{justify-content:flex-start;gap:12px;min-height:56px;margin-bottom:10px;padding:10px 16px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--white);font:400 17px/1.35 system-ui,sans-serif;text-align:start}
 .tries .i{color:var(--gold)}
 
@@ -134,4 +131,4 @@ symbol .world{stroke-width:2.5}symbol .specs{stroke-width:2.2}
 
 #share-text{margin:0;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;-webkit-user-select:text;user-select:text}
 #edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-@media (prefers-reduced-motion:reduce){.buddy,.buddy *,#app *,#app ::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.logo,.logo *,#app *,#app ::after{animation:none!important;transition:none!important}}

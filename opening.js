@@ -1,23 +1,25 @@
-// The opening page: points form a turning globe, the globe becomes yssf (#buddy), and the points write the name below
+// The opening page: points form turning glasses, which become the logo (#logo), and then write the name below
 {
 const $ = id => document.getElementById(id);
-const art = $('art'), buddy = $('buddy'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const art = $('art'), logo = $('logo'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const COUNT = 7000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
-const HOLD = 1.4;                                       // how long the globe turns; the name stays for good
-const UP = .3, R = .6, NAME = -.88;                     // where the globe and the name are
+const HOLD = 1.4;                                       // how long the glasses keep turning; the name stays for good
+const UP = .24, NAME = -.56, SIZE = 1.7 / 160;           // where the glasses and the name are, and one unit of #logo's viewBox
 
 const rnd = Math.random, inOut = x => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
 const make = f => { const o = new Float32Array(COUNT * 3); for (let i = 0; i < COUNT; i++) o.set(f(i), i * 3); return o; };
 
 const shapes = {
   dust: make(() => [(rnd() - .5) * 5, (rnd() - .5) * 7, (rnd() - .5) * 4]),
-  globe: make(i => {
-    const grid = i % 3 > 0, a = rnd() * Math.PI * 2;      // two of three points draw the lines of the map
-    let y = rnd() * 2 - 1, t = a;
-    if (grid) { if (i % 2) { y = Math.sin(a); t = (rnd() * 6 | 0) * Math.PI / 6 + (Math.cos(a) < 0 ? Math.PI : 0); } else y = Math.sin(((rnd() * 5 | 0) - 2) * Math.PI / 6); }
-    const r = Math.sqrt(1 - y * y);
-    return [R * r * Math.cos(t), UP + R * y, R * r * Math.sin(t)];
+  glasses: make(i => {                                    // the same drawing as #logo, with arms that go back
+    const side = i % 2 ? 1 : -1, part = rnd(), near = () => (rnd() - .5) * 7;
+    let x, y, z = near();
+    if (part < .68) { const a = rnd() * Math.PI * 2, r = 28 + near(); x = side * 38 + r * Math.cos(a); y = r * Math.sin(a); }
+    else if (part < .78) { const t = rnd() * 2 - 1; x = t * 11; y = 13.5 - 6.5 * t * t + near(); }
+    else if (part < .92) { const t = rnd(); x = side * (66 + 5 * Math.sin(t * 3)) + near() / 2; y = 12 + near() / 2 - (t > .8 ? (t - .8) * 60 : 0); z = -t * 62; }
+    else { const a = 1.75 + rnd() * 1.3, r = 15 + near() / 3; x = side * 38 + r * Math.cos(a); y = r * Math.sin(a); }   // the shine
+    return [x * SIZE, UP + y * SIZE, z * SIZE];
   }),
   name: null,
 };
@@ -30,17 +32,18 @@ function nameShape() {
   g.fillText(text, (w - m.width) / 2, (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const d = g.getImageData(0, 0, w, h).data, on = [];
   for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) on.push(i);
-  if (!on.length) return shapes.globe;
+  if (!on.length) return shapes.glasses;
   return make(() => { const i = on[rnd() * on.length | 0]; return [(i % w + rnd() - w / 2) / 480, NAME + (h / 2 - (i / w | 0) - rnd()) / 480, (rnd() - .5) * .1]; });
 }
 const pose = {   // [turn, tilt] of each shape at a given time
   dust: t => [t * .12, 0],
-  globe: t => [t * .9, 0], name: t => [Math.sin(t * .8) * .2, 0],
+  glasses: t => { const left = 1 - Math.min(1, t / (GATHER + HOLD)); return [left * left * -7, left * .3]; },   // slows down and faces you
+  name: t => [Math.sin(t * .8) * .2, 0],
 };
 
 const gl = art.getContext('webgl', { alpha: false, antialias: false });
 let W = 1, H = 1, dpr = 1, unit = 1, mid = [0, 0], U = {}, buf = {}, ready = false, raf = 0;
-let clock = 0, last = 0, from = 'dust', to = 'globe', since = 0;
+let clock = 0, last = 0, from = 'dust', to = 'glasses', since = 0;
 let burst = 0, burstRun = null, touch = [0, 0], push = 0, held = false;
 
 function setup() {
@@ -71,8 +74,7 @@ function layout() {
   const hid = $('welcome').hidden; $('welcome').hidden = false;
   const room = H - $('welcome').offsetHeight; $('welcome').hidden = hid;
   mid = [W / 2, room * .52]; unit = Math.min(W * .4, room * .4, 330);
-  const size = unit * R * 2.4;                          // the drawn world covers the globe of points
-  Object.assign(buddy.style, { width: size * 1.4 + 'px', left: mid[0] - size * .62 + 'px', top: mid[1] - unit * UP - size * .6 + 'px' });
+  Object.assign(logo.style, { width: 160 * SIZE * unit + 'px', left: mid[0] - 80 * SIZE * unit + 'px', top: mid[1] - (UP + 42 * SIZE) * unit + 'px' });   // exactly over the points
 }
 
 function frame(now) {
@@ -80,8 +82,8 @@ function frame(now) {
   if (!calm.matches) clock += Math.min((now - last) / 1000, .05);
   last = now;
   const long = from === 'dust' ? GATHER : MORPH;
-  if (!calm.matches && !burst && to === 'globe' && clock - since > long + HOLD) {
-    from = 'globe'; to = 'name'; since = clock; load(); buddy.classList.add('here');
+  if (!calm.matches && !burst && to === 'glasses' && clock - since > long + HOLD) {
+    from = 'glasses'; to = 'name'; since = clock; load(); logo.classList.add('here');
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
   if (burstRun) {
@@ -106,8 +108,8 @@ function burstTo(goal, done) {
 }
 $('start').onclick = () => {
   if (burstRun) return;
-  $('welcome').hidden = true; held = false; buddy.classList.remove('here');
-  burstTo(1, () => { buddy.remove(); window.openAgent(); });
+  $('welcome').hidden = true; held = false; logo.classList.remove('here');
+  burstTo(1, () => { logo.remove(); window.openAgent(); });
 };
 art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });
@@ -121,10 +123,10 @@ art.addEventListener('webglcontextrestored', () => { ready = setup(); last = per
 Promise.race([document.fonts.load('700 90px "Reem Kufi"'), new Promise(r => setTimeout(r, 600))]).catch(() => {}).then(() => {
   shapes.name = nameShape();
   if (calm.matches) from = to = 'name';
-  if (calm.matches) buddy.classList.add('here');
+  if (calm.matches) logo.classList.add('here');
   layout();
   ready = !!gl && setup();
-  if (!ready) { document.body.classList.add('flat'); buddy.classList.add('here'); layout(); }
+  if (!ready) { document.body.classList.add('flat'); logo.classList.add('here'); layout(); }
   last = performance.now(); draw();
   if (ready && !calm.matches) for (const [id, delay] of [['hello', 1500], ['start', 1700]])
     $(id).animate([{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, delay, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
