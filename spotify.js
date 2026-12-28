@@ -194,19 +194,19 @@ const playlistRow = p => row(p.images, 'list', p.name || 'Playlist', [size(p) !=
 
 // ---- the first page ----
 function overview(box) {
-  const mine = turn, card = el('div', { className: 'm-me' }, loading()), now = el('section', { className: 'm-card', ariaLabel: 'Now playing' });
+  const mine = turn, me = el('div', { className: 'm-me' }, loading()), now = el('section', { className: 'm-card', ariaLabel: 'Now playing' });
   const load = async () => {
     try {
       const u = await profile(); if (mine !== turn) return;
       const plan = u.product && 'Plan: ' + u.product, fans = u.followers?.total != null && `${u.followers.total} followers`;
-      card.replaceChildren(cover(u.images, 'you'), el('div', { className: 'm-words' }, words('b', u.display_name || u.id || 'Spotify'), el('small', { textContent: [plan, fans].filter(Boolean).join(' · ') || 'Spotify no longer shows apps like this your plan or followers.' })));
+      me.replaceChildren(cover(u.images, 'you'), el('div', { className: 'm-words' }, words('b', u.display_name || u.id || 'Spotify'), el('small', { textContent: [plan, fans].filter(Boolean).join(' · ') || 'Spotify no longer shows apps like this your plan or followers.' })));
       playing(now, mine);
-    } catch (e) { card.replaceChildren(); if (mine === turn) broken(card, e, load); }
+    } catch (e) { me.replaceChildren(); if (mine === turn) broken(me, e, load); }
   };
-  const tile = (name, text, draw) => { const b = button(text, name, () => go(draw, text)); return b; };
-  box.append(card, now, el('div', { className: 'm-tiles' },
+  const tile = (name, text, draw, title = text) => button(text, name, () => go(draw, title));
+  box.append(me, now, el('div', { className: 'm-tiles' },
     tile('heart', 'Favorite songs', b => top(b, 'tracks')), tile('you', 'Favorite artists', b => top(b, 'artists')),
-    tile('chart', 'My music type', type), tile('list', 'My playlists', playlists),
+    tile('chart', 'My music type', type), tile('pulse', 'Listening overview', listening, 'Listening'), tile('list', 'My playlists', playlists),
     tile('music', 'Liked songs', b => list(b, pages('me/tracks'), x => x.track ? songRow(x.track) : '', 'You have no liked songs yet.')),
     tile('album', 'Saved albums', b => list(b, pages('me/albums'), x => x.album ? albumRow(x.album) : '', 'You have no saved albums yet.')),
     tile('clock', 'Recently played', b => list(b, recent, x => x.track ? songRow(x.track, ago(x.played_at)) : '', 'Nothing here yet.')),
@@ -243,20 +243,50 @@ async function playing(box, mine) {
   if (!$('music').hidden && !document.hidden) watch = setTimeout(() => { if (!$('music').hidden && !document.hidden) again(); }, 30000);
 }
 
-// ---- favorites and music type ----
+// ---- favorites, music type and diagrams ----
 function top(box, kind) {
-  const rows = el('div'), draw = period => { turn++; rows.replaceChildren(); list(rows, pages('me/top/' + kind, { time_range: period }), kind === 'tracks' ? t => songRow(t) : artistRow, 'Spotify has nothing for this period yet. Listen more and come back.'); };
-  box.append(choice(PERIODS, 'short_term', draw), rows); draw('short_term');
+  const chart = el('div'), rows = el('div');
+  const draw = period => {
+    turn++; chart.replaceChildren(); rows.replaceChildren();
+    const load = pages('me/top/' + kind, { time_range: period });
+    list(rows, kind === 'tracks' ? load : async at => {
+      const mine = turn, got = await load(at);
+      if (!at && mine === turn && got.items.length) chart.replaceChildren(ranks(got.items.slice(0, 8), PERIODS[period]));
+      return got;
+    }, kind === 'tracks' ? t => songRow(t) : artistRow, 'Spotify has nothing for this period yet. Listen more and come back.');
+  };
+  box.append(choice(PERIODS, 'short_term', draw), chart, rows); draw('short_term');
 }
 function count(values) {   // [name, how many, percent], the biggest first
   const n = new Map(); for (const v of values) n.set(v, (n.get(v) || 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]).map(([name, many]) => [name, many, Math.round(many / values.length * 100)]);
 }
-function bars(title, about, rows) {
-  return el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), title), el('p', { className: 'm-soft', textContent: about }), ...rows.map(([name, , percent]) => {
-    const line = el('i'); line.style.width = Math.max(percent, 2) + '%';
-    return el('div', { className: 'm-bar' }, el('p', {}, words('b', name), el('span', { textContent: percent + '%' })), el('div', {}, line));
+const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const card = (title, about, ...kids) => el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), title), about && el('p', { className: 'm-soft', textContent: about }), ...kids);
+// Lying bars. rows: [name, size, the text at the end]. The longest bar is the biggest size
+function bars(rows) {
+  const most = Math.max(...rows.map(r => r[1]), 1);
+  return rows.map(([name, value, text]) => {
+    const line = el('i'); line.style.width = value ? Math.max(value / most * 100, 1.5) + '%' : 0;
+    return el('div', { className: 'm-bar' }, el('p', {}, words('b', name), el('span', { textContent: text })), el('div', { ariaHidden: 'true' }, line));
+  });
+}
+// Standing bars, for time. rows: [name, size, a second line under the number]
+function columns(rows) {
+  const most = Math.max(...rows.map(r => r[1]), 1), box = el('div', { className: 'm-cols', role: 'img', ariaLabel: rows.map(([name, value, text]) => `${name}: ${value}${text ? ` (${text})` : ''}`).join(', ') });
+  box.append(...rows.map(([name, value, text]) => {
+    const line = el('i'); line.style.height = value ? Math.max(value / most * 120, 3) + 'px' : 0;
+    return el('div', {}, el('div', {}, el('b', { textContent: value }), text && el('small', { textContent: text }), line), el('small', { textContent: name }));
   }));
+  return box;
+}
+// Spotify gives only the order of the favorite artists, so the bars show the place and nothing more
+const ranks = (artists, period) => card('Your top artists', `${period}. A longer bar is a higher place. Spotify gives the order, not the number of plays.`,
+  ...bars(artists.map((a, i) => [a.name, artists.length - i, '#' + (i + 1)])));
+function decades(years) {   // from the oldest to the newest, also those with no song
+  const all = years.map(y => +y.slice(0, 3) * 10), rows = [];
+  for (let d = Math.min(...all); d <= Math.max(...all); d += 10) { const n = all.filter(x => x === d).length; rows.push([d + 's', n, Math.round(n / all.length * 100) + '%']); }
+  return rows.length > 5 ? bars(rows.filter(r => r[1]).map(([name, n, percent]) => [name, n, `${many(n, 'song')} · ${percent}`])) : [columns(rows)];
 }
 function type(box) {
   const rows = el('div'), draw = async period => {
@@ -265,15 +295,43 @@ function type(box) {
       const [songs, artists, follows] = await Promise.all([api('me/top/tracks', { time_range: period, limit: 50 }), api('me/top/artists', { time_range: period, limit: 50 }), api('me/following', { type: 'artist', limit: 50 })]);
       if (mine !== turn) return;
       const all = new Map([...artists.items, ...follows.artists.items].filter(Boolean).map(a => [a.id, a])), genres = [...all.values()].flatMap(a => a.genres || []);
-      const list = songs.items.filter(Boolean), years = list.map(t => t.album?.release_date?.slice(0, 3)).filter(Boolean).map(y => y + '0s'), by = list.flatMap(t => t.artists?.[0]?.name || []);
-      rows.replaceChildren(genres.length ? bars('Genres', 'Counted from your favorite and followed artists.', count(genres).slice(0, 8))
-        : el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), 'Genres'), el('p', { textContent: 'Spotify stopped giving genres (rap, pop...) to personal apps in 2026, so I can\'t show them. I don\'t guess. Here is what your songs do say:' })),
-        ...(years.length ? [bars('Years of your music', `When your ${years.length} favorite songs came out.`, count(years).sort((a, b) => b[0].localeCompare(a[0])))] : []),
-        ...(by.length ? [bars('Artists you repeat', `Part of your ${by.length} favorite songs.`, count(by).slice(0, 6))] : []),
-        ...(!list.length ? [el('p', { className: 'm-soft', textContent: 'Spotify has nothing for this period yet.' })] : []));
+      const list = songs.items.filter(Boolean), years = list.map(t => t.album?.release_date).filter(y => /^[12]\d{3}/.test(y)), by = list.flatMap(t => t.artists?.[0]?.name || []), again = count(by).filter(a => a[1] > 1).slice(0, 6);
+      const when = PERIODS[period];
+      rows.replaceChildren(
+        list.length ? card('Years of your music', years.length ? `${when}. When your ${many(years.length, 'favorite song')} came out.` : 'Spotify gives no years for these songs.', ...(years.length ? decades(years) : []))
+          : card('Nothing to draw yet', 'Spotify has no favorite songs for this period. Listen more and come back.'),
+        ...(by.length ? [card('Artists you repeat', again.length ? `${when}. How many of your ${many(by.length, 'favorite song')} are by the same artist.` : `${when}. No artist repeats in your ${many(by.length, 'favorite song')}.`, ...bars(again.map(([name, n, percent]) => [name, n, `${many(n, 'song')} · ${percent}%`])))] : []),
+        genres.length ? card('Genres', 'Counted from your favorite and followed artists.', ...bars(count(genres).slice(0, 8).map(([name, n, percent]) => [name, n, percent + '%'])))
+          : card('Genres', "Spotify stopped giving genres (rap, pop...) to personal apps in 2026, so I can't show them. I don't guess."));
     } catch (e) { rows.replaceChildren(); if (mine === turn) broken(rows, e, () => draw(period)); }
   };
   box.append(choice(PERIODS, 'medium_term', draw), rows); draw('medium_term');
+}
+// Two parts that load alone, so that one can fail without the other
+function listening(box) {
+  const mine = turn, part = work => {
+    const spot = el('div'), load = async () => {
+      spot.replaceChildren(loading());
+      try { const cards = await work(); if (mine === turn) spot.replaceChildren(...cards); } catch (e) { spot.replaceChildren(); if (mine === turn) broken(spot, e, load); }
+    };
+    box.append(spot); load();
+  };
+  part(async () => {
+    const plays = ((await api('me/player/recently-played', { limit: 50 }))?.items || []).map(x => new Date(x.played_at)).filter(d => !isNaN(d)).sort((a, b) => a - b);   // 50 is the most that Spotify gives
+    if (!plays.length) return [card('When you listen', 'Spotify has no recently played songs yet. Listen to some music and come back.')];
+    const day = (d, back = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), name = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), last = plays.at(-1), days = [];
+    for (let i = 6; i >= 0; i--) { const d = day(last, i); if (days.length || +d >= +day(plays[0])) days.push([d.toLocaleDateString('en-GB', { weekday: 'short' }), plays.filter(p => +day(p) === +d).length]); }
+    const shown = days.reduce((n, d) => n + d[1], 0), from = day(last, days.length - 1), hours = [0, 6, 12, 18].map(h => [`${h}–${h + 6} h`, plays.filter(p => Math.floor(p.getHours() / 6) * 6 === h).length]);
+    const span = (a, b) => name(a) === name(b) ? name(b) : `${name(a)} to ${name(b)}`;
+    return [card('Songs by day', `Your last ${many(shown, 'played song')}, ${span(from, last)}. Spotify gives only the last 50.`, columns(days)),
+      card('Songs by time of day', `Your last ${many(plays.length, 'played song')}, ${span(plays[0], last)}.`, columns(hours))];
+  });
+  part(async () => {
+    const first = { limit: PAGE, offset: 0 };   // the same calls as the first page of each list
+    const [lists, liked, albums, follows] = await Promise.all([api('me/playlists', first), api('me/tracks', first), api('me/albums', first), api('me/following', { type: 'artist', limit: PAGE })]);
+    const rows = [['Liked songs', liked?.total], ['Playlists', lists?.total], ['Saved albums', albums?.total], ['Followed artists', follows?.artists?.total]].filter(r => Number.isFinite(r[1])).map(([name, n]) => [name, n, n.toLocaleString('en')]);
+    return [rows.some(r => r[1]) ? card('Your library', 'How many you have now.', ...bars(rows)) : card('Your library', 'Nothing saved yet. Like a song or make a playlist and come back.')];
+  });
 }
 
 // ---- playlists and search ----

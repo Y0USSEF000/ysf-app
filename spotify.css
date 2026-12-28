@@ -1,4 +1,13 @@
-/* Card 2: Spotify Manager. Colors are at the top of index.html; .screen, .scroll, .field and .steps are in agent.css */
+/* Card 2: Spotify Manager, in green. .screen, .scroll, .field and .steps are in agent.css.
+   These replace the purple colors from the top of index.html, only for this card and its screens */
+#music,#cards [data-id=spotify]{--black:#020704;--card:#0a2115;--line:#1f5a39;--edge:#3f9d68;--white:#f5fff8;--soft:#b4d3c0;--violet:#4fe08a;--bar:#23c562;
+  --main:linear-gradient(120deg,#15803d,#0b6135);
+  --glass:linear-gradient(160deg,#0c3320,#05160d) padding-box,linear-gradient(115deg,#34c56f,#14603a 35%,#0d4429 60%,#27b362) border-box;
+  --glow:0 0 16px #16a34a40;--back:#020704 url(waves-green.svg) 0 0/100vw 100vh no-repeat}
+#cards [data-id=spotify]{box-shadow:0 0 22px #16a34a59}
+body:has(#music:not([hidden])){background:#020704 url(waves-green.svg) 0 0/100vw 100vh no-repeat!important}   /* the strip under the screen on some iPhones */
+#music :is(.m-main,.m-go){box-shadow:0 0 22px #16a34a59}
+#music input{caret-color:var(--violet)}
 #music{position:fixed;inset:0;background:var(--back);font:400 17px/1.5 system-ui,sans-serif}
 #music :is(h2,h3,button,label,summary,.m-link){font-family:"Reem Kufi",system-ui,sans-serif}
 #music button,.m-link{display:flex;align-items:center;justify-content:center;gap:10px}
@@ -15,7 +24,7 @@
 #music button:disabled{opacity:.6}
 #music .m-red,.m-error-text{color:var(--red)}
 .m-error-text{min-height:0;margin:0 0 12px}.m-error-text:empty{display:none}
-.m-error{margin-bottom:14px;padding:14px 14px 4px;border:1px solid var(--red);border-radius:20px;color:var(--red);background:#0c0824}
+.m-error{margin-bottom:14px;padding:14px 14px 4px;border:1px solid var(--red);border-radius:20px;color:var(--red);background:#06180e}
 .m-card{margin:0 0 18px;padding:16px 16px 6px;border:1px solid transparent;border-radius:26px;background:var(--glass);box-shadow:var(--glow)}
 .m-card summary{min-height:44px;padding-top:6px;font-size:18px;font-weight:700;cursor:pointer}
 .m-copyrow{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -36,8 +45,8 @@
 .m-row{display:flex;align-items:center;gap:4px;margin-bottom:10px;border:1px solid transparent;border-radius:18px;background:var(--glass)}
 .m-card .m-row{background:none;margin:0 -8px}
 #music .m-open{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:72px;padding:8px;border-radius:18px;background:none;box-shadow:none;color:var(--white);font:400 17px/1.3 system-ui,sans-serif;text-align:start;text-decoration:none}
-.m-cover{position:relative;flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:4px;background:#1d1248;color:var(--violet);overflow:hidden}
-.m-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#04020c}
+.m-cover{position:relative;flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:4px;background:#0d3320;color:var(--violet);overflow:hidden}
+.m-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#020704}
 .m-words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .m-words b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;overflow-wrap:anywhere}
 .m-words small{color:var(--soft);font-size:15px;line-height:1.3;overflow-wrap:anywhere}
@@ -46,16 +55,22 @@
 .m-choice{display:flex;gap:4px;margin-bottom:16px;padding:3px;border:1px solid transparent;border-radius:26px;background:var(--glass)}
 #music .m-choice button{flex:1 1 auto;width:auto;min-height:46px;padding:0 4px;border-radius:22px;background:none;box-shadow:none;color:var(--soft);font-size:16px;font-weight:500}
 #music .m-choice button[aria-pressed=true]{background:var(--main);color:var(--white);font-weight:700}
+/* Diagrams: every bar has its number beside it */
 .m-bar{margin-bottom:14px}
-.m-bar p{display:flex;justify-content:space-between;gap:12px;margin:0 0 5px}.m-bar b{font-weight:600;overflow-wrap:anywhere}.m-bar span{color:var(--soft)}
-.m-bar div{height:10px;border-radius:5px;background:#04020c;overflow:hidden}.m-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4338ca,#a47bff)}
+.m-bar p{display:flex;justify-content:space-between;gap:12px;margin:0 0 5px}.m-bar b{font-weight:600;overflow-wrap:anywhere}.m-bar span{flex:none;color:var(--soft);font-variant-numeric:tabular-nums}
+.m-bar div{height:12px;border-bottom:1px solid #1c4a30}.m-bar i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--bar)}
+.m-cols{display:flex;gap:6px;margin:4px 0 14px}
+.m-cols>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:15px;line-height:1.3;white-space:nowrap}
+.m-cols b{font-weight:600}.m-cols small{color:var(--soft);font-size:14px}
+.m-cols div div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%;height:170px;border-bottom:1px solid #3f8f60;margin-bottom:6px}
+.m-cols i{width:100%;max-width:44px;margin-top:4px;border-radius:4px 4px 0 0;background:var(--bar)}
 .m-find{display:flex;gap:8px;margin-bottom:12px}
 :is(.m-find,#m-sheet) input{flex:1;min-width:0;width:100%;height:56px;padding:0 18px;border:1px solid var(--edge);border-radius:28px;appearance:none;background:var(--black);color:var(--white);font:400 17px system-ui,sans-serif}
 #music .m-go{flex:none;flex-direction:column;gap:2px;width:64px;min-height:56px;font-size:15px}
 
 /* The sheet that asks before each change */
-#m-sheet{width:min(100%,560px);max-width:none;max-height:85%;margin:auto auto 0;padding:18px 16px calc(12px + env(safe-area-inset-bottom));border:solid var(--edge);border-width:1px 0 0;border-radius:28px 28px 0 0;background:#0f0930;color:var(--white);overflow-y:auto;overscroll-behavior:contain}
-#m-sheet::backdrop{background:#04020ccc}
+#m-sheet{width:min(100%,560px);max-width:none;max-height:85%;margin:auto auto 0;padding:18px 16px calc(12px + env(safe-area-inset-bottom));border:solid var(--edge);border-width:1px 0 0;border-radius:28px 28px 0 0;background:#071d11;color:var(--white);overflow-y:auto;overscroll-behavior:contain}
+#m-sheet::backdrop{background:#020704cc}
 #m-sheet p{margin:0 0 14px}
 #m-sheet form input{margin-bottom:14px}
 .m-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}
