@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const art = $('art'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const COUNT = 11000;
 const GATHER = 2.2, MORPH = 1.7;                        // seconds
+const REST = 1.2;                                       // how long the finished name stays before Home opens
 const HOLD = 1.4;                                       // how long the glasses keep turning; the name stays for good
 const UP = .24, NAME = -.56, SIZE = 1.7 / 160;           // where the glasses and the name are, and one unit of the logo's drawing
 
@@ -89,6 +90,7 @@ function frame(now) {
     from = 'glasses'; to = 'name'; since = clock; load();
   }
   const blend = calm.matches ? 1 : inOut(Math.min(1, (clock - since) / (from === 'dust' ? GATHER : MORPH)));
+  if (to === 'name' && !calm.matches && !played && !burstRun && !burst && clock - since > MORPH + REST) leave();
   if (burstRun) {
     const u = Math.min(1, (now - burstRun.at) / 850);
     burst = burstRun.from + (burstRun.to - burstRun.from) * inOut(u);
@@ -109,12 +111,13 @@ function burstTo(goal, done) {
   if (!ready || calm.matches) { burst = goal; done(); draw(); return; }
   last = performance.now(); burstRun = { from: burst, to: goal, at: last, done }; draw();
 }
-$('start').onclick = () => {
-  if (burstRun) return;
+const leave = $('start').onclick = () => {
+  if (burstRun || $('welcome').hidden) return;
   $('welcome').hidden = true; held = false;
   burstTo(1, () => window.openHub());
 };
-art.addEventListener('pointerdown', e => { held = !calm.matches; touch = [e.clientX, e.clientY]; });
+let played = false;   // Home opens by itself after the name is written, unless he plays with the points
+art.addEventListener('pointerdown', e => { played = true; held = !calm.matches; touch = [e.clientX, e.clientY]; });
 art.addEventListener('pointermove', e => { if (held) touch = [e.clientX, e.clientY]; });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { held = false; });
 addEventListener('resize', () => { layout(); draw(); });

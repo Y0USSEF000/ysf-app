@@ -423,10 +423,10 @@ $('m-copy').onclick = () => navigator.clipboard.writeText(BACK).then(() => { $('
 $('m-paste-form').onsubmit = e => { e.preventDefault(); take($('m-paste').value.trim(), $('m-wait-note')); };
 
 // ---- opening the card, and coming back from Spotify ----
-window.openMusic = () => {
+window.openMusic = ({ first } = {}) => {   // first: back to the first page
   $('music').hidden = false;
   if (came) { const link = came; came = ''; if (!read().pending) return elsewhere(link); setup(); take(link, $('m-setup-note')); return; }
-  if (!connected()) setup(); else if (!stack.length) start(); else if (stack.length === 1) open();
+  if (!connected()) { if ($('m-setup').hidden) setup(); } else if (first || !stack.length) start(); else if (stack.length === 1) open();
 };
 window.leaveMusic = () => { close(); clearTimeout(watch); $('music').hidden = true; };
 // The iPhone can come back in Safari instead of the Home Screen app. Safari has no part of this login, so he takes the link

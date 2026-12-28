@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 25,                                   // keep in step with the cache number in sw.js
+  version: 26,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -32,13 +32,14 @@ if (!me.costs) {   // once: earlier versions started with an expensive Claude mo
 }
 const mine = (id = me.use) => me.ai[id] ??= { key: '', model: '', models: [] };
 let chats = read('ysf.chats', []), chat = null, run = null;
-const saveMe = () => write('ysf.agent', me);
-const saveChats = () => { if (!write('ysf.chats', chats)) fail('This phone has no space left for chats. Delete an old one.'); };
+const saveMe = () => { const ok = write('ysf.agent', me); window.homeChanged?.(); return ok; };
+const saveChats = () => { window.homeChanged?.(); if (!write('ysf.chats', chats)) fail('This phone has no space left for chats. Delete an old one.'); };
 
 // ---- small helpers ----
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function show(id) {
-  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  for (const s of $('app').querySelectorAll('.screen')) s.hidden = s.id !== id;
+  window.onScreen?.(id);
 }
 
 // The icons are drawn in index.html; every button keeps its label next to its icon
@@ -64,7 +65,7 @@ function glasses(className, width, count, dot, moves) {   // sizes in CSS pixels
   const c = el('canvas', { className, ariaHidden: 'true' }), g = c.getContext('2d'), rnd = Math.random;
   const sharp = Math.min(devicePixelRatio || 1, 3), unit = width * sharp / 176, near = () => (rnd() - .5) * 8;
   const points = Array.from({ length: count }, (_, i) => {
-    const side = i % 2 ? 1 : -1, part = rnd(), p = { color: ['#f1ecff', '#f1ecff', '#a47bff', '#a47bff', '#6f7dff'][rnd() * 5 | 0], light: .6 + rnd() * .4 };
+    const side = i % 2 ? 1 : -1, part = rnd(), p = { color: ['#fff3cf', '#ffe08a', '#e8b84f', '#e8b84f', '#b98a2e'][rnd() * 5 | 0], light: .6 + rnd() * .4, wink: rnd() * 7 };
     if (part < .8) return { ...p, side, r: 28 + near(), a: rnd() * Math.PI * 2 };                                  // the round frames
     if (part < .87) { const t = rnd() * 2 - 1; return { ...p, x: t * 11, y: -13.5 + 6.5 * t * t + near() / 1.3 }; }   // between them
     if (part < .92) { const t = rnd(); return { ...p, x: side * (65 + t * 10), y: -10 - t * 7 + near() / 1.3 }; }     // the arms
@@ -74,17 +75,18 @@ function glasses(className, width, count, dot, moves) {   // sizes in CSS pixels
   c.paint = t => {   // the points travel around the frames, and the glasses float in a small circle
     g.clearRect(0, 0, c.width, c.height);
     const x = 88 + 6 * Math.sin(t * 1.3), y = 50 - 6 * Math.cos(t * 1.3), size = dot * sharp;
-    g.fillStyle = '#070414'; g.globalAlpha = 1;   // dark glass
+    g.fillStyle = '#0d0a06'; g.globalAlpha = 1;   // dark glass
     for (const side of [-1, 1]) { g.beginPath(); g.arc((x + side * 38) * unit, y * unit, 28 * unit, 0, 7); g.fill(); }
     for (const p of points) {
       const a = p.a + t * .5;
-      g.fillStyle = p.color; g.globalAlpha = p.light;
+      g.fillStyle = p.color; g.globalAlpha = p.light * (.8 + .2 * Math.sin(t * 2.2 + p.wink));   // glitter
       g.fillRect((x + (p.r ? p.side * 38 + p.r * Math.cos(a) : p.x)) * unit - size / 2, (y + (p.r ? p.r * Math.sin(a) : p.y)) * unit - size / 2, size, size);
     }
   };
   c.paint(0); if (moves) watch.observe(c);
   return c;
 }
+window.glasses = glasses;   // home.js shows them too
 const logo = glasses('logo', innerWidth < 360 ? 100 : 124, 1500, 1.1, true);
 const specs = moves => glasses('specs', 50, 560, .9, moves);
 function put(button, text, name) {   // changes the label, and the icon if one is given
@@ -600,6 +602,7 @@ function fail(text, again, retry = answer) {
   log.append(p); toEnd();
 }
 function openChat(c) {
+  if (!c && !mine().key) { setup(me.use); return; }
   run?.abort(); run = null; if (c !== chat) pictures.close();
   chat = c || { id: Date.now(), title: '', mode: 'chat', messages: [{ role: 'assistant', text: hello() }] };
   $('agent-name').textContent = me.name;
@@ -715,7 +718,7 @@ async function answer(old) {
   const back = old && (trouble || !reply.text && !reply.image) && chats.includes(here);
   if (back) { here.messages.push(old); saveChats(); reply.text = ''; }
   if (trouble && reply.text) reply.cut = true;
-  if ((reply.text || reply.image) && chats.includes(here)) { here.messages.push(reply); saveChats(); if (old) pictures.drop(imageIds([old])); }
+  if ((reply.text || reply.image) && chats.includes(here)) { here.at = Date.now(); here.messages.push(reply); saveChats(); if (old) pictures.drop(imageIds([old])); }
   if (run !== job) return;          // another chat was opened meanwhile
   run = null; busy.remove(); words.remove(); buttons();
   if (reply.text || reply.image || back) { const stay = atEnd(); log.append(bubble(back ? old : reply)); marks(); if (stay) toEnd(); }
@@ -744,7 +747,7 @@ async function send() {
   box.value = ''; plain = ''; setSearch(false); add(); grow();
   if (!chats.includes(chat)) { log.querySelectorAll('.tries').forEach(e => e.remove()); chat.title = titled(text) || 'Photo'; chats.unshift(chat); $('share-chat').hidden = false; }
   log.querySelectorAll('.error').forEach(e => e.remove());
-  chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
+  chat.at = Date.now(); chat.messages.push(m); log.append(bubble(m)); marks(); saveChats(); answer();
 }
 function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 140) + 'px'; buttons(); }
 box.oninput = grow;
@@ -841,6 +844,7 @@ function fillAbout() {
   $('set-name').value = me.name; $('set-you').value = me.you; $('set-about').value = me.about; $('set-help').value = me.help; $('set-memory').value = me.memory;
 }
 $('open-settings').onclick = () => {
+  fromHome = false;
   fillAbout(); $('set-remember').checked = me.remember; $('set-web').checked = me.web;
   $('set-ai').value = me.use; $('settings-error').textContent = ''; $('key-note').className = '';
   fillModels(); if ($('about-app')) $('about-app').textContent = sizes();   // missing while the phone still shows an older saved page
@@ -858,11 +862,23 @@ $('settings-form').onsubmit = e => {
   const id = $('set-ai').value;
   if (!mine(id).key) setup(id); else $('close-settings').click();
 };
-$('close-settings').onclick = () => { showKey(false); listChats(); show('list'); };
+let fromHome = false;   // Settings opened with "Change" on Home goes back there
+$('close-settings').onclick = () => { showKey(false); if (fromHome) { window.go('home'); return; } listChats(); show('list'); };
+
+// ---- a new chat that starts on Home, in one mode and perhaps with a message ----
+let wish = null;   // kept while he adds a key or answers the first questions
+function begin(now) {   // now: send the message at once. After adding a key it only waits in the box
+  const { mode, text } = wish, draft = box.value; wish = null;
+  if (text) { add(); setSearch(false); }   // a photo or search chosen earlier in the chat does not go with it
+  openChat(); chat.mode = MODES[mode] ? mode : 'chat'; showMode();
+  if (!text) return;
+  box.value = text; plain = ''; grow();
+  if (now) { send(); if (!box.value) { box.value = draft; grow(); } }
+}
 
 // ---- first meeting: asked once, then only in Settings ----
 function meet() {
-  const next = () => openChat(chats.includes(chat) ? chat : null);
+  const next = () => { if (wish) begin(false); else openChat(chats.includes(chat) ? chat : null); };
   if (me.you || me.met) return next();
   $('intro-hi').textContent = `Heyyy! 👋 I'm ${me.name}`;
   $('in-you').value = me.you; $('in-about').value = me.about; $('in-help').value = me.help;
@@ -957,35 +973,57 @@ const edges = el('div', { id: 'edges' }); document.body.append(edges);   // meas
 const edge = side => parseFloat(getComputedStyle(edges).getPropertyValue('padding-' + side)) || 0;
 let seen = 0;   // the last visible height
 const fit = () => {
-  const v = visualViewport; if (!v || $('app').hidden) return;
+  const v = visualViewport, root = document.documentElement; if (!v) return;
   const typing = innerHeight - v.height > 120, stay = atEnd() && v.height < seen; seen = v.height;   // moves the chat only when the keyboard opens, never under a finger
   // Some iOS versions give an installed app less height than the screen and leave a strip below that no app can
   // draw in (webkit.org/b/313800). Never reach into it; the strip already keeps the box away from the screen's edge.
   const strip = !!navigator.standalone && !typing && innerHeight > innerWidth && screen.height - v.height >= 20 && edge('top') > 20;
-  $('app').style.setProperty('--vh', v.height + 'px'); $('app').style.top = v.offsetTop + 'px';
-  $('app').classList.toggle('typing', typing); $('app').classList.toggle('strip', strip); $('app').classList.toggle('low', v.height < 260); if (stay && !log.querySelector('.editor, .tries')) toEnd();
+  root.style.setProperty('--vh', v.height + 'px'); root.style.setProperty('--top', v.offsetTop + 'px');   // for all parts of the app
+  root.classList.toggle('typing', typing); root.classList.toggle('strip', strip); root.classList.toggle('low', v.height < 260);
+  root.classList.toggle('tight', typing && v.height < 440);   // no room for the bottom bar next to the keyboard
+  if (!$('app').hidden && stay && !log.querySelector('.editor, .tries')) toEnd();
 };
 const refit = () => { fit(); setTimeout(fit, 350); };   // iOS reports the new size late
 visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit);
 for (const type of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(type, refit);
 document.addEventListener('visibilitychange', refit);
-const sizes = () => `Version ${CONFIG.version}. Screen ${screen.width} x ${screen.height}, page ${innerWidth} x ${innerHeight}, visible ${Math.round(visualViewport?.height)}, top ${edge('top')}, bottom ${edge('bottom')}${$('app').classList.contains('strip') ? ', strip' : ''}${navigator.standalone ? ', installed' : ''}`;
+const sizes = () => `Version ${CONFIG.version}. Screen ${screen.width} x ${screen.height}, page ${innerWidth} x ${innerHeight}, visible ${Math.round(visualViewport?.height)}, top ${edge('top')}, bottom ${edge('bottom')}${document.documentElement.classList.contains('strip') ? ', strip' : ''}${navigator.standalone ? ', installed' : ''}`;
 
-// The cards page (hub.js) opens and leaves the chat. Leaving only hides it: the open chat, the typed text and a
+// hub.js opens and leaves the chat. Leaving only hides it: the open chat, the typed text and a
 // running answer stay as they are.
 let started = false, place = null;
 window.leaveAgent = () => {
   document.activeElement?.blur(); showKey(false); peek(false);
-  place = atEnd() ? null : log.scrollTop;
+  place = $('chat').hidden || atEnd() ? null : log.scrollTop;
   $('app').hidden = true;
 };
-window.openAgent = () => {
+// screen: 'chat', 'list' or 'settings'. mode and text start a new chat, chat opens a saved one, part is a place in Settings.
+window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) => {
+  const again = !$('chat').hidden; wish = null;
   $('app').hidden = false; refit();
-  if (started) { if (place === null) toEnd(); else log.scrollTop = place; return; }
-  started = true;
-  if (!mine().key) { setup(me.use); return; }
-  meet();
-  const id = me.use;
-  AIS[id].models(mine().key).then(m => { if (m.length) { mine(id).models = m; saveMe(); } }).catch(() => {});
+  if (!started && mine().key) {
+    started = true;
+    const use = me.use;
+    AIS[use].models(mine().key).then(m => { if (m.length) { mine(use).models = m; saveMe(); } }).catch(() => {});
+  }
+  if (screen === 'list') { showKey(false); listChats(); show('list'); }
+  else if (screen === 'settings') {
+    $('open-settings').click(); $('settings-form').scrollTop = 0;
+    if (part === 'ai') { fromHome = true; $('ai-part').scrollIntoView({ block: 'start' }); }
+  } else if (id) {
+    const c = chats.find(c => c.id === id);
+    if (c === chat && run) { show('chat'); toEnd(); } else openChat(c);
+  } else if (mode) {
+    wish = { mode, text };
+    if (!mine().key) setup(me.use); else if (!me.you && !me.met) meet(); else begin(true);
+  } else if (!mine().key) setup(me.use);
+  else if (!chat) meet();
+  else {   // as he left it: the open chat, the typed text and a running answer
+    $('agent-name').textContent = me.name; show('chat');
+    if (again && place !== null) log.scrollTop = place; else toEnd();
+  }
 };
+window.agentNow = () => ({ you: me.you, ai: AIS[me.use].name, connected: !!mine().key,
+  recent: chats.map(c => ({ id: c.id, title: c.title, mode: modeOf(c).name, icon: modeId(c), at: c.at, begun: c.id })).sort((a, b) => (b.at || b.begun) - (a.at || a.begun)).slice(0, 3) });
+addEventListener('pageshow', refit); refit();
 }

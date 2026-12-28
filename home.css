@@ -1,0 +1,84 @@
+/* The Home dashboard, the menu and the bottom bar. Colors are at the top of index.html */
+
+/* Every part of the app fills the visible screen (agent.js measures it) and ends above the bottom bar */
+:root{--bar:62px;--under:max(10px,calc(env(safe-area-inset-bottom) - 8px));--nav:calc(var(--bar) + 8px + var(--under))}
+:root.strip{--under:10px}
+:root.typing{--bar:52px;--under:6px}
+:root.tight{--nav:0px}
+#dash,#hub,#app,#music{position:fixed;inset:var(--top,0px) 0 auto;height:var(--vh,100%);padding-bottom:var(--nav)}
+#dash{background:var(--back);font:400 16px/1.45 var(--ui)}
+
+/* Bottom bar */
+#nav{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:calc(var(--top,0px) + var(--vh,100vh) - var(--bar) - var(--under));height:var(--bar);max-width:520px;margin:auto;display:flex;gap:2px;padding:4px;border:1px solid #ffffff1a;border-radius:22px;background:#12121ff2;box-shadow:0 8px 24px #0008}
+.tight #nav{display:none}
+#nav button{position:relative;flex:1;min-width:0;min-height:44px;height:100%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:18px;background:none;box-shadow:none;color:var(--soft);font:500 14px/1 var(--ui)}
+#nav .i{width:23px;height:23px;stroke-width:1.8}
+#nav [aria-current]{background:#9333ff26;color:var(--white);font-weight:600}
+#nav [aria-current] .i{color:var(--violet)}
+#nav [aria-current]::before{content:"";position:absolute;top:0;width:22px;height:3px;border-radius:0 0 3px 3px;background:var(--violet)}
+#nav [data-go=spotify][aria-current]{background:#1db95426}
+#nav [data-go=spotify][aria-current] .i{color:#4fe08a}#nav [data-go=spotify][aria-current]::before{background:#4fe08a}
+body:has(#music:not([hidden])) #nav{background:#0b1a12f2}
+
+/* Header */
+#dash>*{max-width:600px;margin-inline:auto}
+#dash{display:flex;flex-direction:column}
+#dash>div{width:100%;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left))}
+#dash header{position:relative;z-index:1;width:100%;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.round{flex:none;display:grid;place-items:center;width:46px;min-height:46px;padding:0;border:1px solid #ffffff1a;border-radius:15px;background:#ffffff0a;box-shadow:none;color:var(--white)}
+#brand{flex:1;display:flex;align-items:center;gap:9px;margin:0;font:700 25px/1 "Reem Kufi",var(--ui);letter-spacing:.06em;color:var(--gold)}
+#bell-note{position:absolute;right:16px;top:100%;margin:0;padding:12px 16px;border:1px solid #ffffff24;border-radius:14px;background:#1b1b2c;box-shadow:0 8px 24px #0009;font-size:16px}
+
+/* Welcome and message box */
+#hi{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:16px;border:1px solid transparent;border-radius:22px;background:linear-gradient(110deg,#e8b84f1f,transparent 60%) border-box,var(--glass)}
+#hi h2{margin:0 0 4px;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+#hi p{margin:0;color:var(--soft)}
+#home-ask{display:flex;align-items:center;gap:10px;margin-bottom:26px;padding:6px 6px 6px 16px;border:1px solid #ffffff24;border-radius:20px;background:#12121f;transition:border-color .2s,box-shadow .2s}
+#home-ask:focus-within{border-color:var(--violet);box-shadow:0 0 0 3px #9333ff33}
+#home-ask>.i{color:var(--violet)}
+#home-text{flex:1;min-width:0;height:46px;padding:0;border:0;outline:0;appearance:none;background:none;color:var(--white);font:400 17px var(--ui)}
+#home-text::placeholder{color:#a29fbb;opacity:1}
+#home-send{flex:none;display:grid;place-items:center;width:46px;min-height:46px;padding:0;border-radius:15px}
+
+/* Sections */
+.bar-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
+.bar-title h3{margin:0;font-size:19px;line-height:1.2}
+.bar-title button,#change{flex:none;width:auto;min-height:44px;padding:0 0 0 14px;background:none;box-shadow:none;color:var(--violet);font:600 16px/1 var(--ui)}
+#quick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+#quick button{--t:147 51 255;--ink:var(--violet);position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:132px;padding:14px;border:1px solid rgb(var(--t)/.28);border-radius:20px;background:linear-gradient(150deg,rgb(var(--t)/.2),rgb(var(--t)/.04) 70%),#11111d;box-shadow:none;color:var(--white);text-align:start}
+#quick .gold{--t:232 184 79;--ink:var(--gold)}#quick .teal{--t:32 205 176;--ink:var(--teal)}#quick .green{--t:29 185 84;--ink:#4fe08a}
+#quick .i:first-child{width:42px;height:42px;margin-bottom:auto;padding:9px;border-radius:13px;background:rgb(var(--t)/.18);color:var(--ink);stroke-width:1.8}
+#quick b{margin-top:12px;font:600 17px/1.25 var(--ui)}
+#quick span{margin-top:2px;color:var(--soft);font:400 15px/1.3 var(--ui)}
+#quick .i:last-child{position:absolute;right:12px;top:24px;width:20px;height:20px;color:var(--soft)}
+#your-ai{display:flex;align-items:center;gap:12px;margin-bottom:24px;padding:12px 16px;border:1px solid transparent;border-radius:20px;background:var(--glass)}
+#your-ai>.i{color:var(--gold)}
+#your-ai div{flex:1;min-width:0}
+#your-ai small{display:block;color:var(--soft);font-size:15px}
+#your-ai b{margin-right:8px;font-weight:600}
+#ai-state{white-space:nowrap;color:var(--soft);font-size:15px}
+#ai-state::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border:1.5px solid var(--soft);border-radius:50%}
+#ai-state.on::before{border-color:var(--teal);background:var(--teal)}
+#recent button{display:flex;align-items:center;gap:12px;min-height:64px;margin-bottom:10px;padding:10px 14px 10px 10px;border:1px solid transparent;border-radius:18px;background:var(--glass);box-shadow:none;color:var(--white);text-align:start}
+#recent .i:first-child{width:42px;height:42px;padding:10px;border-radius:13px;background:#9333ff24;color:var(--violet)}
+#recent .i:last-child{width:20px;height:20px;color:var(--soft)}
+#recent span{flex:1;min-width:0;font:400 15px/1.35 var(--ui);color:var(--soft)}
+#recent b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--white);font-size:16px;font-weight:600}
+#recent p{margin:0;padding:18px 16px;border:1px dashed #ffffff2e;border-radius:18px;color:var(--soft)}
+
+/* Menu */
+#menu{width:min(82%,320px);max-width:none;height:100%;max-height:none;margin:0 auto 0 0;padding:calc(16px + env(safe-area-inset-top)) 14px 16px max(14px,env(safe-area-inset-left));border:solid #ffffff1a;border-width:0 1px 0 0;border-radius:0 24px 24px 0;background:#10101c;color:var(--white)}
+#menu::backdrop{background:#070711b3}
+#menu header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#menu header h2{margin:0 0 0 8px;font-size:22px}
+#menu div button{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 14px;border-radius:16px;background:none;box-shadow:none;color:var(--white);font:500 18px/1 var(--ui)}
+#menu div .i{color:var(--violet)}#menu [data-go=home] .i{color:var(--gold)}#menu [data-go=spotify] .i{color:#4fe08a}
+#menu div button:hover{background:#ffffff0d}
+@media (prefers-reduced-motion:no-preference){
+  :is(#dash,#hub,#app,#music):not([hidden]){animation:come .18s ease-out}
+  #menu[open]{animation:slide .2s ease-out}
+  @keyframes come{from{opacity:0}}
+  @keyframes slide{from{transform:translateX(-40px);opacity:0}}
+}
+@media (max-width:360px){#quick button{padding:12px}#quick b{font-size:16px}#hi{gap:10px;padding:14px 12px}#your-ai{padding-inline:12px}#change{padding-left:6px}}
+@media (max-height:620px){:root{--bar:54px}}
