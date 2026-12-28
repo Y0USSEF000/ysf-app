@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 // To add a card: icon (a #i-... drawing in index.html), name, one short line, and open() and leave() from its own file.
 const CARDS = [
   { id: 'chat', icon: 'chat', name: 'AI Chat', line: 'Ask yssf anything', open: () => window.openAgent(), leave: () => window.leaveAgent() },
+  { id: 'spotify', icon: 'music', name: 'Spotify Manager', line: 'Your songs and playlists', open: () => window.openMusic(), leave: () => window.leaveMusic() },
 ];
 let now = null;   // the open card
 
@@ -30,6 +31,7 @@ $('cards').append(
 window.openHub = () => {
   now?.leave(); now = null;
   $('hub-note').textContent = ''; $('hub').hidden = false;
+  if (window.firstCard) { const id = window.firstCard; window.firstCard = ''; $('cards').querySelector(`[data-id=${id}]`).click(); }   // back from a login page
 };
 for (const button of document.querySelectorAll('.go-home')) button.onclick = window.openHub;
 }

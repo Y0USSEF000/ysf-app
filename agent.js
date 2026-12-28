@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 23,                                   // keep in step with the cache number in sw.js
+  version: 24,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -947,7 +947,7 @@ $('open-wipe').onclick = () => { showKey(false); show('wipe'); };
 $('close-wipe').onclick = $('keep').onclick = () => show('settings');
 $('wipe-now').onclick = async () => {
   run?.abort(); wiped = true;
-  try { for (const k of ['ysf.agent', 'ysf.chats']) localStorage.removeItem(k); } catch {}
+  try { for (const k of ['ysf.agent', 'ysf.chats', 'ysf.spotify']) localStorage.removeItem(k); } catch {}
   await Promise.race([pictures.wipe().catch(() => {}), new Promise(ok => setTimeout(ok, 3000))]);
   location.reload();
 };

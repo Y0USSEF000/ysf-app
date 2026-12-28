@@ -1,0 +1,390 @@
+'use strict';
+// Card 2: Spotify Manager. Talks to Spotify straight from this phone. It needs only a Client ID, which is not a secret.
+// Never write a client secret or a token in this file: the repository is public.
+{
+const $ = id => document.getElementById(id);
+const KEY = 'ysf.spotify';   // { clientId, access, refresh, until, pending } on this phone only; agent.js erases it with "Delete all data"
+const BACK = location.origin + location.pathname.replace(/[^/]*$/, '');   // where Spotify returns to; must be the same in the dashboard
+const PAGE = 20, FRESH = 5 * 60000;   // rows for each "Load more"; how long an answer is used again, in ms
+const SCOPES = ['user-top-read', 'user-read-recently-played', 'user-read-currently-playing', 'user-modify-playback-state', 'user-library-read', 'user-library-modify',
+  'user-follow-read', 'user-follow-modify', 'playlist-read-private', 'playlist-modify-private', 'playlist-modify-public'];   // said in simple words in index.html
+const PERIODS = { short_term: 'Last month', medium_term: '6 months', long_term: '1 year' };
+
+// ---- saved on the phone ----
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+function keep(change) {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...change })); }
+  catch { throw new Trouble('This phone has no space left to save the connection.'); }
+}
+const connected = () => !!read().refresh;
+const forget = () => { keep({ access: undefined, refresh: undefined, until: undefined, pending: undefined }); answers.clear(); who = null; };
+
+// ---- small helpers ----
+class Trouble extends Error { constructor(text, extra = {}) { super(text); Object.assign(this, extra); } }
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== false)); return e; }
+function icon(name) {
+  const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag), svg = make('svg'), use = make('use');
+  svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
+  return svg;
+}
+const button = (text, name, onclick, className = '') => el('button', { type: 'button', className, onclick }, name && icon(name), el('span', { textContent: text }));
+const words = (tag, text, className = '') => el(tag, { className, dir: 'auto', textContent: text });
+const said = e => { if (!(e instanceof Trouble)) console.error(e); return e instanceof Trouble ? e.message : 'Something went wrong. Try again.'; };
+const time = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+const page = x => { const [, kind, id] = (x?.uri || '').split(':'); return /^(track|artist|album|playlist|user|episode|show)$/.test(kind) && /^[\w.%-]+$/.test(id) ? `https://open.spotify.com/${kind}/${id}` : ''; };
+// The two marks keep an Arabic name from moving the words around it
+const names = x => x.artists?.length ? `\u2068${x.artists.map(a => a.name).join(', ')}\u2069` : '';
+
+// ---- login: OAuth with PKCE, which needs no secret ----
+const text64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () => text64(crypto.getRandomValues(new Uint8Array(48)));
+async function connect() {
+  const clientId = $('m-client').value.trim(), note = $('m-setup-note');
+  note.textContent = '';
+  if (!/^[0-9a-f]{32}$/i.test(clientId)) { note.textContent = 'A Client ID has 32 letters and numbers. Copy it again from your Spotify dashboard. Never paste the Client secret.'; return; }
+  if (!navigator.onLine) { note.textContent = "You're offline. Connect to the internet and try again."; return; }
+  try {
+    const verifier = random(), state = random();
+    const challenge = text64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    keep({ clientId, pending: { verifier, state, at: Date.now() } });
+    waiting();
+    location.assign('https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      client_id: clientId, response_type: 'code', redirect_uri: BACK, state, scope: SCOPES.join(' '), code_challenge_method: 'S256', code_challenge: challenge }));
+  } catch (e) { note.textContent = said(e); }
+}
+async function token(fields) {
+  let res;
+  try { res = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: read().clientId, ...fields }), signal: AbortSignal.timeout(20000) }); }
+  catch { throw new Trouble(navigator.onLine ? "Couldn't reach Spotify. Try again." : "You're offline. Connect to the internet and try again."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Trouble(data.error === 'invalid_client' ? 'Spotify does not know this Client ID. Copy it again from your dashboard.'
+    : data.error === 'invalid_grant' ? 'This login is not valid any more. Press Connect Spotify again.' : res.status === 429 ? 'Too many tries. Wait a minute.' : 'Spotify could not finish the login. Try again.', { code: data.error });
+  if (!data.access_token) throw new Trouble('Spotify could not finish the login. Try again.');
+  keep({ access: data.access_token, until: Date.now() + (data.expires_in || 3600) * 1000, ...(data.refresh_token && { refresh: data.refresh_token }), pending: undefined });
+}
+// Comes back from Spotify, with the link of this page or with a pasted one
+async function finish(link) {
+  const { pending } = read();
+  let q; try { q = new URL(link).searchParams; } catch { throw new Trouble('This is not the whole link. Copy it again.'); }
+  if (!pending || q.get('state') !== pending.state) throw new Trouble('This login was not started here, or it is an old one. Press Connect Spotify again.');
+  if (q.get('error')) { keep({ pending: undefined }); throw new Trouble(q.get('error') === 'access_denied' ? 'You said no on the Spotify page. Nothing was connected.' : 'Spotify could not finish the login. Try again.'); }
+  if (!q.get('code')) throw new Trouble('This is not the whole link. Copy it again.');
+  await token({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: BACK, code_verifier: pending.verifier });
+}
+let renewing = null;   // one at a time: Spotify can replace the refresh token each time
+const renew = () => renewing ??= (async () => {
+  const { refresh } = read();
+  try { await token({ grant_type: 'refresh_token', refresh_token: refresh }); }
+  catch (e) {
+    if (e.code !== 'invalid_grant') throw e;
+    if (read().refresh !== refresh) return;   // another window of the app already did it
+    forget(); setup('Your Spotify connection ended. Spotify ends it after 180 days, or when you remove the app. Connect again.');
+    throw new Trouble('Your Spotify connection ended. Connect again.', { ended: true });
+  }
+})().finally(() => { renewing = null; });
+
+// ---- calls ----
+const answers = new Map();   // only in memory
+async function api(path, query = {}, { method = 'GET', body } = {}, again = true) {
+  const url = 'https://api.spotify.com/v1/' + path + (Object.keys(query).length ? '?' + new URLSearchParams(query) : ''), get = method === 'GET';
+  const old = get && answers.get(url); if (old && Date.now() - old.at < FRESH) return old.data;
+  if (!connected()) throw new Trouble('Connect Spotify first.', { ended: true });
+  if (read().until < Date.now() + 60000) await renew();
+  const access = read().access;
+  let res;
+  try { res = await fetch(url, { method, headers: { authorization: 'Bearer ' + access, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
+  catch { throw new Trouble(!navigator.onLine ? "You're offline. Connect to the internet and try again." : get ? "Couldn't reach Spotify. Try again." : 'Spotify did not answer. Look in Spotify first to see if it was done, then try again.'); }
+  if (res.status === 401 && again) { if (read().access === access) await renew(); return api(path, query, { method, body }, false); }
+  const text = await res.text(); let data = null; try { data = JSON.parse(text); } catch {}
+  if (!res.ok) throw new Trouble(explain(res, text, data), { status: res.status });
+  if (get) { if (!/^me\/(player|library)/.test(path)) answers.set(url, { at: Date.now(), data }); } else answers.clear();
+  return data;
+}
+function explain(res, text, data) {
+  const { status } = res;
+  if (status === 401) return 'Spotify did not accept the connection. Open Account, disconnect, and connect again.';
+  if (status === 403 && /premium/i.test(text)) return 'Spotify says that Premium is needed. The owner of the Spotify app and this account need Spotify Premium.';
+  if (status === 403 && /regist|dashboard|allowlist/i.test(text)) return 'This Spotify account is not allowed in your Spotify app. Log in with the account that made the app, or add this one in User Management in your dashboard.';
+  if (status === 403 && /scope/i.test(text)) return 'A permission is missing. Open Account, disconnect, and connect again.';
+  if (status === 403) return "Spotify doesn't allow this. Check that your account has Premium and is allowed in your Spotify app.";
+  if (status === 404) return "Spotify can't find this, or doesn't show it to apps.";
+  if (status === 429) {
+    const wait = +res.headers.get('retry-after'), when = wait > 5400 ? `${Math.ceil(wait / 3600)} hours` : wait > 90 ? `${Math.ceil(wait / 60)} minutes` : wait ? `${wait} seconds` : 'a few minutes';
+    return data?.error?.reason === 'QUOTA_EXCEEDED' ? `You used all that Spotify allows for now. Try again in ${when}.` : `Too many requests. Wait ${when} and try again.`;
+  }
+  return status >= 500 ? 'Spotify is busy right now. Try again in a moment.' : 'Spotify could not do this. Try again.';
+}
+let who = null;
+const profile = async () => who ??= await api('me');
+
+// ---- screens ----
+const show = id => { for (const s of $('music').querySelectorAll('.screen')) s.hidden = s.id !== id; };
+function setup(note = '') {
+  close(); show('m-setup');
+  $('m-client').value = read().clientId || ''; $('m-back-link').textContent = BACK; $('m-setup-note').textContent = note;
+  $('m-wait').hidden = !read().pending;
+  if (note) $('m-setup-note').scrollIntoView({ block: 'center' });
+}
+function waiting() { $('m-wait').hidden = false; $('m-paste').value = ''; $('m-wait-note').textContent = ''; }
+async function take(link, note) {   // ends the login
+  note.textContent = 'Connecting...';
+  try { await finish(link); note.textContent = ''; $('m-paste').value = ''; start(); } catch (e) { note.textContent = said(e); }
+}
+
+const body = $('m-body');
+let stack = [], turn = 0;   // the open pages; "turn" changes with each page, so that a late answer is not drawn on another one
+function go(draw, title) { stack.push({ draw, title }); open(); }
+function open() {
+  const { draw, title } = stack.at(-1);
+  turn++; close(); $('m-title').textContent = title; $('m-title').dir = 'auto'; $('m-prev').hidden = stack.length < 2; $('m-home').hidden = stack.length > 1;
+  $('m-note').textContent = ''; body.replaceChildren(); show('m-main'); $('m-scroll').scrollTop = 0; draw(body);
+}
+const start = () => { stack = []; go(overview, 'Spotify'); };
+$('m-prev').onclick = () => { stack.pop(); open(); };
+
+function broken(box, e, retry) {
+  if (e.ended) return;
+  const p = el('div', { className: 'm-error', role: 'alert' }, el('p', { textContent: said(e) }), button('Try again', 'again', () => { p.remove(); retry(); }, 'm-plain'));
+  box.append(p);
+}
+const loading = () => el('p', { className: 'm-soft', role: 'status', textContent: 'Loading...' });
+// A list that grows with "Load more". load(at) gives { items, next }
+function list(box, load, row, empty) {
+  const rows = el('div', { className: 'm-rows' }), foot = el('div'), mine = turn; let at = null, count = 0;
+  const more = async () => {
+    const wait = loading(); foot.replaceChildren(wait);
+    try {
+      const { items, next } = await load(at); if (mine !== turn || !box.isConnected) return;
+      at = next; count += items.length; rows.append(...items.map((x, i) => row(x, count - items.length + i))); foot.replaceChildren();
+      if (next != null) foot.append(button('Load more', 'list', more, 'm-plain')); else if (!count) foot.append(el('p', { className: 'm-soft', textContent: empty }));
+    } catch (e) { foot.replaceChildren(); if (mine === turn) broken(foot, e, more); }
+  };
+  box.append(rows, foot); more();
+}
+const pages = (path, query = {}, pick = d => d, size = PAGE) => async at => {
+  const d = pick(await api(path, { ...query, limit: size, offset: at || 0 }));
+  return { items: (d?.items || []).filter(Boolean), next: d?.next ? (at || 0) + size : null };
+};
+// One choice out of a few, such as the period
+function choice(options, now, pick) {
+  const bar = el('div', { className: 'm-choice', role: 'group' });
+  bar.append(...Object.entries(options).map(([id, text]) => el('button', { type: 'button', textContent: text, ariaPressed: String(id === now), onclick: e => {
+    for (const b of bar.children) b.ariaPressed = String(b === e.currentTarget); pick(id);
+  } })));
+  return bar;
+}
+function cover(images, name) {
+  const url = (images || []).filter(i => /^https:\/\/([\w-]+\.)*(scdn\.co|spotifycdn\.com)\//.test(i.url)).sort((a, b) => (a.width || 999) - (b.width || 999)).find(i => (i.width || 999) >= 150)?.url || images?.[0]?.url;
+  const box = el('span', { className: 'm-cover' }, icon(name));
+  if (url) { const img = el('img', { alt: '', loading: 'lazy', src: url }); img.onerror = () => img.remove(); box.append(img); }
+  return box;
+}
+// A row: the picture and names open Spotify (or a page here), and "More" shows what can be done
+function row(images, name, title, line, open, more) {
+  const inside = [cover(images, name), el('span', { className: 'm-words' }, words('b', title), line && words('small', line))];
+  const main = typeof open === 'function' ? el('button', { type: 'button', className: 'm-open', onclick: open }, ...inside)
+    : open ? el('a', { className: 'm-open', href: open, target: '_blank', rel: 'noopener noreferrer' }, ...inside) : el('div', { className: 'm-open' }, ...inside);
+  return el('div', { className: 'm-row' }, main, more && el('button', { type: 'button', className: 'm-more', ariaLabel: 'More for ' + title, onclick: more }, icon('dots'), el('span', { textContent: 'More' })));
+}
+const songRow = (t, extra) => row(t.album?.images || t.images, 'music', t.name, [t.explicit === true && 'Explicit', names(t) || t.show?.name, t.duration_ms && time(t.duration_ms), extra].filter(Boolean).join(' · '), page(t), t.uri?.startsWith('spotify:track:') && (() => songSheet(t)));
+const artistRow = a => row(a.images, 'you', a.name, '', page(a), () => artistSheet(a));
+const albumRow = a => row(a.images, 'album', a.name, [names(a), a.release_date?.slice(0, 4), a.total_tracks && (a.total_tracks === 1 ? '1 song' : `${a.total_tracks} songs`)].filter(Boolean).join(' · '), page(a));
+const size = p => (p.items || p.tracks)?.total;
+const playlistRow = p => row(p.images, 'list', p.name || 'Playlist', [size(p) != null && (size(p) === 1 ? '1 song' : `${size(p)} songs`), p.owner?.display_name && 'by ' + p.owner.display_name].filter(Boolean).join(' · '), () => go(box => songs(box, p), p.name || 'Playlist'));
+
+// ---- the first page ----
+function overview(box) {
+  const mine = turn, card = el('div', { className: 'm-me' }, loading()), now = el('section', { className: 'm-card', ariaLabel: 'Now playing' });
+  const load = async () => {
+    try {
+      const u = await profile(); if (mine !== turn) return;
+      const plan = u.product && 'Plan: ' + u.product, fans = u.followers?.total != null && `${u.followers.total} followers`;
+      card.replaceChildren(cover(u.images, 'you'), el('div', { className: 'm-words' }, words('b', u.display_name || u.id || 'Spotify'), el('small', { textContent: [plan, fans].filter(Boolean).join(' · ') || 'Spotify no longer shows apps like this your plan or followers.' })));
+      playing(now, mine);
+    } catch (e) { card.replaceChildren(); if (mine === turn) broken(card, e, load); }
+  };
+  const tile = (name, text, draw) => { const b = button(text, name, () => go(draw, text)); return b; };
+  box.append(card, now, el('div', { className: 'm-tiles' },
+    tile('heart', 'Favorite songs', b => top(b, 'tracks')), tile('you', 'Favorite artists', b => top(b, 'artists')),
+    tile('chart', 'My music type', type), tile('list', 'My playlists', playlists),
+    tile('music', 'Liked songs', b => list(b, pages('me/tracks'), x => x.track ? songRow(x.track) : '', 'You have no liked songs yet.')),
+    tile('album', 'Saved albums', b => list(b, pages('me/albums'), x => x.album ? albumRow(x.album) : '', 'You have no saved albums yet.')),
+    tile('clock', 'Recently played', b => list(b, recent, x => x.track ? songRow(x.track, ago(x.played_at)) : '', 'Nothing here yet.')),
+    tile('follow', 'Followed artists', b => list(b, followed, artistRow, "You don't follow any artists yet.")),
+    tile('find', 'Search', search)), el('p', { className: 'm-soft m-from', textContent: 'Music data and pictures come from Spotify.' }));
+  load();
+}
+const recent = async at => { const d = await api('me/player/recently-played', { limit: PAGE, ...(at && { before: at }) }); return { items: d?.items || [], next: d?.next && d.cursors?.before || null }; };
+const followed = async at => { const { artists } = await api('me/following', { type: 'artist', limit: PAGE, ...(at && { after: at }) }); return { items: artists.items.filter(Boolean), next: artists.next && artists.cursors?.after || null }; };
+function ago(when) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(when)) / 60000));
+  return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+// What plays now, on any device. The buttons need Premium and an open Spotify app.
+let watch = 0;
+async function playing(box, mine) {
+  clearTimeout(watch);
+  const note = el('p', { className: 'm-soft', role: 'status' }), title = el('h3', {}, icon('music'), 'Now playing');
+  const again = () => { if (mine === turn) playing(box, mine); };
+  let d;
+  try { d = await api('me/player/currently-playing', { additional_types: 'episode' }); }
+  catch (e) { if (mine !== turn) return; box.replaceChildren(title); broken(box, e, again); return; }
+  if (mine !== turn) return;
+  if (!d?.item) box.replaceChildren(title, el('p', { className: 'm-soft', textContent: d?.currently_playing_type === 'ad' ? 'An ad is playing.' : 'Nothing is playing. Open Spotify and play a song, then press Refresh.' }), button('Refresh', 'again', again, 'm-plain'));
+  else {
+    const act = (text, name, method, path) => { const b = button(text, name, async () => {
+      for (const x of bar.children) x.disabled = true; note.textContent = '';
+      try { await api('me/player/' + path, {}, { method }); setTimeout(again, 900); }
+      catch (e) { note.textContent = e.status === 404 ? 'No active device. Open Spotify, play a song, then try again.' : said(e); for (const x of bar.children) x.disabled = false; }
+    }, 'm-plain'); return b; };
+    const bar = el('div', { className: 'm-play' }, d.is_playing ? act('Pause', 'pause', 'PUT', 'pause') : act('Play', 'play', 'PUT', 'play'), act('Next', 'next', 'POST', 'next'), button('Refresh', 'again', again, 'm-plain'));
+    box.replaceChildren(title, songRow(d.item, d.is_playing ? '' : 'paused'), bar, note);
+  }
+  if (!$('music').hidden && !document.hidden) watch = setTimeout(() => { if (!$('music').hidden && !document.hidden) again(); }, 30000);
+}
+
+// ---- favorites and music type ----
+function top(box, kind) {
+  const rows = el('div'), draw = period => { turn++; rows.replaceChildren(); list(rows, pages('me/top/' + kind, { time_range: period }), kind === 'tracks' ? t => songRow(t) : artistRow, 'Spotify has nothing for this period yet. Listen more and come back.'); };
+  box.append(choice(PERIODS, 'short_term', draw), rows); draw('short_term');
+}
+function count(values) {   // [name, how many, percent], the biggest first
+  const n = new Map(); for (const v of values) n.set(v, (n.get(v) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([name, many]) => [name, many, Math.round(many / values.length * 100)]);
+}
+function bars(title, about, rows) {
+  return el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), title), el('p', { className: 'm-soft', textContent: about }), ...rows.map(([name, , percent]) => {
+    const line = el('i'); line.style.width = Math.max(percent, 2) + '%';
+    return el('div', { className: 'm-bar' }, el('p', {}, words('b', name), el('span', { textContent: percent + '%' })), el('div', {}, line));
+  }));
+}
+function type(box) {
+  const rows = el('div'), draw = async period => {
+    const mine = ++turn; rows.replaceChildren(loading());
+    try {
+      const [songs, artists, follows] = await Promise.all([api('me/top/tracks', { time_range: period, limit: 50 }), api('me/top/artists', { time_range: period, limit: 50 }), api('me/following', { type: 'artist', limit: 50 })]);
+      if (mine !== turn) return;
+      const all = new Map([...artists.items, ...follows.artists.items].filter(Boolean).map(a => [a.id, a])), genres = [...all.values()].flatMap(a => a.genres || []);
+      const list = songs.items.filter(Boolean), years = list.map(t => t.album?.release_date?.slice(0, 3)).filter(Boolean).map(y => y + '0s'), by = list.flatMap(t => t.artists?.[0]?.name || []);
+      rows.replaceChildren(genres.length ? bars('Genres', 'Counted from your favorite and followed artists.', count(genres).slice(0, 8))
+        : el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), 'Genres'), el('p', { textContent: 'Spotify stopped giving genres (rap, pop...) to personal apps in 2026, so I can\'t show them. I don\'t guess. Here is what your songs do say:' })),
+        ...(years.length ? [bars('Years of your music', `When your ${years.length} favorite songs came out.`, count(years).sort((a, b) => b[0].localeCompare(a[0])))] : []),
+        ...(by.length ? [bars('Artists you repeat', `Part of your ${by.length} favorite songs.`, count(by).slice(0, 6))] : []),
+        ...(!list.length ? [el('p', { className: 'm-soft', textContent: 'Spotify has nothing for this period yet.' })] : []));
+    } catch (e) { rows.replaceChildren(); if (mine === turn) broken(rows, e, () => draw(period)); }
+  };
+  box.append(choice(PERIODS, 'medium_term', draw), rows); draw('medium_term');
+}
+
+// ---- playlists and search ----
+function playlists(box) { box.append(button('New playlist', 'new', () => newPlaylist(), 'm-main')); list(box, pages('me/playlists'), playlistRow, 'You have no playlists yet.'); }
+function songs(box, p) {
+  if (page(p)) box.append(el('a', { className: 'm-plain m-link', href: page(p), target: '_blank', rel: 'noopener noreferrer' }, icon('go'), el('span', { textContent: 'Open in Spotify' })));
+  const load = pages(`playlists/${encodeURIComponent(p.id)}/items`, { additional_types: 'track,episode' });
+  list(box, async at => {
+    try { return await load(at); }
+    catch (e) { if ([403, 404].includes(e.status)) throw new Trouble("Spotify doesn't show the songs of this playlist to apps. Open it in Spotify."); throw e; }
+  }, x => { const t = x.item || typeof x.track === 'object' && x.track; return t ? songRow(t) : ''; }, 'This playlist is empty.');
+}
+function search(box) {
+  const KINDS = { track: ['Songs', t => songRow(t)], artist: ['Artists', artistRow], album: ['Albums', albumRow], playlist: ['Playlists', playlistRow] };
+  const here = stack.at(-1); here.q ??= ''; here.kind ??= 'track';
+  const field = el('input', { type: 'search', placeholder: 'Song, artist...', ariaLabel: 'Search Spotify', value: here.q, enterKeyHint: 'search', maxLength: 200, dir: 'auto' }), rows = el('div');
+  const find = () => { turn++; rows.replaceChildren(); if (here.q) list(rows, pages('search', { q: here.q, type: here.kind }, d => d?.[here.kind + 's'], 10), KINDS[here.kind][1], 'Nothing found.'); };   // 10 is the most that Spotify gives
+  box.append(el('form', { className: 'm-find', onsubmit: e => { e.preventDefault(); here.q = field.value.trim(); field.blur(); find(); } }, field, el('button', { className: 'm-go' }, icon('find'), el('span', { textContent: 'Search' }))),
+    choice(Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), here.kind, k => { here.kind = k; here.q = field.value.trim(); find(); }), rows);
+  find();
+}
+
+// ---- what changes his account: always asked first ----
+const sheet = $('m-sheet');
+function close() { if (sheet.open) sheet.close(); }
+function pop(title, ...kids) { sheet.replaceChildren(el('div', { className: 'm-top' }, words('h3', title), button('Close', 'close', close, 'm-icon')), ...kids); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+sheet.onclick = e => { if (e.target === sheet) close(); };
+function confirm(title, text, yes, name, work, done) {
+  const note = el('p', { className: 'm-error-text', role: 'alert' }), ok = button(yes, name, async () => {
+    ok.disabled = no.disabled = true; note.textContent = '';
+    try { await work(); close(); $('m-note').textContent = done; clearTimeout(confirm.end); confirm.end = setTimeout(() => { $('m-note').textContent = ''; }, 6000); }
+    catch (e) { note.textContent = said(e); ok.disabled = no.disabled = false; }
+  }, 'm-main'), no = button('No', 'close', close, 'm-plain');
+  pop(title, words('p', text), note, el('div', { className: 'm-two' }, no, ok));
+}
+// Looks if the song is liked or the artist followed, then offers the other
+async function toggle(box, uri, texts) {
+  const wait = loading(); box.append(wait);
+  try {
+    const [on] = await api('me/library/contains', { uris: uri }); if (!wait.isConnected) return;
+    const t = texts[on ? 1 : 0];
+    wait.replaceWith(button(t.yes, t.icon, () => confirm(t.yes + '?', t.ask, 'Yes', 'check', () => api('me/library', { uris: uri }, { method: on ? 'DELETE' : 'PUT' }), t.done), 'm-plain'));
+  } catch (e) { if (wait.isConnected) wait.replaceWith(el('p', { className: 'm-error-text', role: 'alert', textContent: said(e) })); }
+}
+const link = x => el('a', { className: 'm-plain m-link', href: page(x), target: '_blank', rel: 'noopener noreferrer' }, icon('go'), el('span', { textContent: 'Open in Spotify' }));
+function songSheet(t) {
+  const like = el('div');
+  pop(t.name, words('p', names(t), 'm-soft'), like, button('Add to a playlist', 'new', () => choose(t), 'm-plain'), link(t));
+  toggle(like, t.uri, [{ yes: 'Like this song', icon: 'heart', ask: `"${t.name}" will be added to Liked Songs in your Spotify account.`, done: 'Liked.' },
+    { yes: 'Unlike this song', icon: 'heart', ask: `"${t.name}" will be taken out of Liked Songs in your Spotify account.`, done: 'Unliked.' }]);
+}
+function artistSheet(a) {
+  const follow = el('div'); pop(a.name, follow, link(a));
+  toggle(follow, a.uri, [{ yes: 'Follow this artist', icon: 'follow', ask: `Your Spotify account will follow ${a.name}.`, done: 'Followed.' },
+    { yes: 'Unfollow this artist', icon: 'follow', ask: `Your Spotify account will stop following ${a.name}.`, done: 'Unfollowed.' }]);
+}
+function choose(t) {
+  const box = el('div'); pop('Add to which playlist?', button('New playlist', 'new', () => newPlaylist(t), 'm-plain'), box);
+  const load = pages('me/playlists');
+  list(box, async at => { const { id } = await profile(), d = await load(at); return { ...d, items: d.items.filter(p => p.owner?.id === id || p.collaborative) }; },   // only the ones he can change
+    p => row(p.images, 'list', p.name, '', () => addTo(p, t)), 'You have no playlist of your own yet.');
+}
+const put = (p, t) => api(`playlists/${encodeURIComponent(p.id)}/items`, {}, { method: 'POST', body: { uris: [t.uri] } });
+const addTo = (p, t) => confirm('Add this song?', `"${t.name}" will be added to your playlist "${p.name}". If it is already there, it will be there twice.`, 'Yes, add it', 'check', () => put(p, t), 'Added.');
+function newPlaylist(t) {
+  const field = el('input', { ariaLabel: 'Name of the playlist', placeholder: 'Name', maxLength: 100, dir: 'auto' }), next = el('button', { className: 'm-main' }, icon('go'), el('span', { textContent: 'Next' }));
+  let made = null;   // if adding the song fails, "Yes" tries only that part again
+  pop('New playlist', el('form', { onsubmit: e => {
+    e.preventDefault(); const name = field.value.trim(); if (!name) return;
+    confirm('Create this playlist?', `A private playlist "${name}" will be made in your Spotify account${t ? `, with "${t.name}" in it` : ''}.`, 'Yes, create it', 'check', async () => {
+      made ??= await api('me/playlists', {}, { method: 'POST', body: { name, public: false } });
+      if (t) try { await put(made, t); } catch (e) { throw new Trouble('The playlist is made, but the song was not added. ' + said(e) + ' Press Yes to add it.'); }
+      if (stack.at(-1).title === 'My playlists') open();
+    }, 'Playlist created.');
+  } }, field, next));
+  field.focus();
+}
+
+// ---- account ----
+function account(box) {
+  const off = button('Disconnect Spotify', 'close', () => confirm('Disconnect Spotify?', 'The connection is deleted from this phone. Your music, playlists and likes stay in Spotify.', 'Yes, disconnect', 'check', async () => { forget(); setup(); }, ''), 'm-plain m-red');
+  box.append(el('p', { textContent: 'Your connection is saved only on this phone. It is sent only to Spotify, and it is never in Share or Export. Spotify asks you to connect again after 180 days.' }),
+    el('p', { className: 'm-soft', textContent: 'Never put another website under y0ussef000.github.io: it could read this connection.' }), off,
+    el('p', { className: 'm-soft' }, 'To remove the permission at Spotify too, open ', el('a', { href: 'https://www.spotify.com/account/apps/', target: '_blank', rel: 'noopener noreferrer', textContent: 'your Spotify apps' }), '.'));
+}
+$('m-account').onclick = () => { if (stack.at(-1).draw !== account) go(account, 'Account'); };
+$('m-form').onsubmit = e => { e.preventDefault(); connect(); };
+$('m-copy').onclick = () => navigator.clipboard.writeText(BACK).then(() => { $('m-copy').lastChild.textContent = 'Copied'; }, () => { $('m-copy').lastChild.textContent = 'Hold to copy'; });
+$('m-paste-form').onsubmit = e => { e.preventDefault(); take($('m-paste').value.trim(), $('m-wait-note')); };
+
+// ---- opening the card, and coming back from Spotify ----
+window.openMusic = () => {
+  $('music').hidden = false;
+  if (came) { const link = came; came = ''; if (!read().pending) return elsewhere(link); setup(); take(link, $('m-setup-note')); return; }
+  if (!connected()) setup(); else if (!stack.length) start(); else if (stack.length === 1) open();
+};
+window.leaveMusic = () => { close(); clearTimeout(watch); $('music').hidden = true; };
+// The iPhone can come back in Safari instead of the Home Screen app. Safari has no part of this login, so he takes the link
+// back by hand. The link alone is useless to others: the other half of the login stays in the app.
+function elsewhere(link) {
+  show('m-return'); $('m-link').textContent = link;
+  $('m-link-copy').onclick = () => navigator.clipboard.writeText(link).then(() => { $('m-link-copy').lastChild.textContent = 'Copied'; }, () => { $('m-link-copy').lastChild.textContent = 'Hold the link to copy'; });
+}
+// The login page can also finish in a sheet over the app: look again when the app is back in front
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || $('music').hidden) return;
+  if (!$('m-setup').hidden && connected()) start(); else if (stack.length === 1 && !$('m-main').hidden && !sheet.open) open();
+});
+let came = '';
+if (/[?&](code|error)=/.test(location.search) && /[?&]state=/.test(location.search)) {
+  came = location.href; history.replaceState(null, '', BACK);   // the code does not stay in the address
+  window.firstCard = 'spotify'; addEventListener('DOMContentLoaded', () => $('start').click());
+}
+}

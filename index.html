@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: https://*.scdn.co https://*.spotifycdn.com; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://generativelanguage.googleapis.com https://accounts.spotify.com https://api.spotify.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
@@ -42,9 +42,10 @@ button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 </style>
 <link rel="stylesheet" href="agent.css">
 <link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="spotify.css">
 </head>
 <body>
-<svg hidden><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></symbol><symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 0 1 0-6.6z"/></symbol><symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15.5 7.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 4c5 0 9 3.1 9 7.5S17 19 12 19c-1 0-2-.1-3-.4L4.5 21l.8-4C3.8 15.6 3 13.7 3 11.5 3 7.1 7 4 12 4zM8.5 11.5q3.5 4 7 0"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v9H4V7a2 2 0 0 1 2-2zM2 19.5h20M10 8.5l-2 2 2 2M14 8.5l2 2-2 2"/></symbol><symbol id="i-freelance" viewBox="0 0 24 24"><path d="M6 8h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M9 13q3 3.5 6 0"/></symbol><symbol id="i-study" viewBox="0 0 24 24"><path d="M12 7C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2.5 2-2 5-2.5 8.5-2.5v-13C17 4.5 14 5 12 7zM12 7v13"/></symbol><symbol id="i-ideas" viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3M9.5 15.5c0-1.2-.5-1.8-1.3-2.6a5.4 5.4 0 1 1 7.6 0c-.8.8-1.3 1.4-1.3 2.6zM2 9h1M21 9h1M4.5 3l.8.8M19.5 3l-.8.8"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol><symbol id="i-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v9h12v-9"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol><symbol id="i-again" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol><symbol id="i-memory" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-you" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-5 8-5s7 1 8 5"/></symbol><symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></symbol><symbol id="i-see" viewBox="0 0 24 24"><path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-ticks" viewBox="0 0 24 24"><path d="M4 9L2 3M10 12l4-7M14 18l7-3"/></symbol></svg>
+<svg hidden><symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></symbol><symbol id="i-album" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3.5 2"/></symbol><symbol id="i-follow" viewBox="0 0 24 24"><path d="M10 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 20c.5-4 3-6 7-6 2 0 3.5.5 4.7 1.5M18 14v6M15 17h6"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20"/></symbol><symbol id="i-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></symbol><symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 0 1 0-6.6z"/></symbol><symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15.5 7.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 4c5 0 9 3.1 9 7.5S17 19 12 19c-1 0-2-.1-3-.4L4.5 21l.8-4C3.8 15.6 3 13.7 3 11.5 3 7.1 7 4 12 4zM8.5 11.5q3.5 4 7 0"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="M6 5h12a2 2 0 0 1 2 2v9H4V7a2 2 0 0 1 2-2zM2 19.5h20M10 8.5l-2 2 2 2M14 8.5l2 2-2 2"/></symbol><symbol id="i-freelance" viewBox="0 0 24 24"><path d="M6 8h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M9 13q3 3.5 6 0"/></symbol><symbol id="i-study" viewBox="0 0 24 24"><path d="M12 7C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2.5 2-2 5-2.5 8.5-2.5v-13C17 4.5 14 5 12 7zM12 7v13"/></symbol><symbol id="i-ideas" viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3M9.5 15.5c0-1.2-.5-1.8-1.3-2.6a5.4 5.4 0 1 1 7.6 0c-.8.8-1.3 1.4-1.3 2.6zM2 9h1M21 9h1M4.5 3l.8.8M19.5 3l-.8.8"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol><symbol id="i-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5l4-4 4 4M6 11v9h12v-9"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol><symbol id="i-again" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol><symbol id="i-memory" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3"/></symbol><symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol><symbol id="i-you" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-5 8-5s7 1 8 5"/></symbol><symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></symbol><symbol id="i-see" viewBox="0 0 24 24"><path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-5a3 3 0 0 0-6 0v5H5a1 1 0 0 1-1-1z"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-ticks" viewBox="0 0 24 24"><path d="M4 9L2 3M10 12l4-7M14 18l7-3"/></symbol></svg>
 <canvas id="art" aria-hidden="true"></canvas>
 <section id="welcome">
   <h1 id="name">yssf</h1>
@@ -237,7 +238,7 @@ button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
     </header>
     <div class="scroll">
       <p class="lead">Delete everything?</p>
-      <p>This erases your chats, images, memory, names, settings and API keys from this phone. You can't undo it.</p>
+      <p>This erases your chats, images, memory, names, settings, API keys and the Spotify connection from this phone. You can't undo it.</p>
       <p class="soft">Your keys still exist in your Google or Claude account. Delete them there too if you don't need them.</p>
       <div class="field"><button class="plain" id="export-first" type="button"><svg class="i" aria-hidden="true"><use href="#i-export"/></svg><span>Export everything first</span></button></div>
       <button class="danger-now" id="wipe-now" type="button"><svg class="i" aria-hidden="true"><use href="#i-delete"/></svg><span>Yes, delete everything</span></button>
@@ -245,8 +246,74 @@ button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
     </div>
   </div>
 </main>
+<!-- Card 2: Spotify Manager (spotify.js draws the pages after the login) -->
+<main id="music" hidden>
+  <div class="screen" id="m-setup" hidden>
+    <header><button class="m-icon go-home" type="button"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button><h2>Spotify</h2></header>
+    <div class="scroll">
+      <p class="lead">Connect Spotify</p>
+      <ol class="steps">
+        <li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">your Spotify dashboard</a> and log in. You need Spotify Premium.</li>
+        <li>Press Create app. Write any name (without the word Spotify) and a short description.</li>
+        <li>In Redirect URIs, add this link exactly, with the last / too:
+          <span class="m-copyrow"><code id="m-back-link"></code><button class="m-icon" id="m-copy" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></span></li>
+        <li>Accept the terms and press Save.</li>
+        <li>Your own account works at once. For another account, add its name and email in User Management.</li>
+        <li>Copy the Client ID and paste it here. Never paste the Client secret: this app doesn't need it.</li>
+      </ol>
+      <form id="m-form">
+        <div class="field"><label for="m-client">Client ID</label><input id="m-client" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="m-setup-note"><small>Saved only on this phone.</small></div>
+        <details class="m-card"><summary>What the app may do</summary>
+          <ul class="steps">
+            <li>See your favorite songs and artists, and what you played</li>
+            <li>See what plays now, and play, pause or skip</li>
+            <li>See your liked songs and albums, and like or unlike songs</li>
+            <li>See the artists you follow, and follow or unfollow</li>
+            <li>See your playlists, create one and add songs</li>
+          </ul>
+          <p class="soft">The app asks you before each change, and it can't delete a playlist. Your connection stays on this phone and goes only to Spotify. Never put another website under y0ussef000.github.io: it could read it.</p>
+        </details>
+        <p class="m-error-text" id="m-setup-note" role="alert"></p>
+        <button class="m-main" id="m-connect"><svg class="i" aria-hidden="true"><use href="#i-music"/></svg><span>Connect Spotify</span></button>
+      </form>
+      <div class="m-card" id="m-wait" hidden>
+        <h3>Not connected yet?</h3>
+        <ul class="steps">
+          <li>"Invalid redirect URI": the link in step 3 is not the same in your dashboard.</li>
+          <li>"Invalid client": the Client ID is wrong. Copy it again.</li>
+          <li>Spotify came back in Safari: copy the link shown there and paste it here.</li>
+        </ul>
+        <form id="m-paste-form"><div class="field"><label for="m-paste">Link from Safari</label><input id="m-paste" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+          <p class="m-error-text" id="m-wait-note" role="alert"></p>
+          <button class="m-plain" id="m-paste-go"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Finish</span></button></form>
+      </div>
+    </div>
+  </div>
+  <div class="screen" id="m-return" hidden>
+    <header><h2>Almost done</h2></header>
+    <div class="scroll">
+      <p class="lead">Go back to your ysf app</p>
+      <ol class="steps"><li>Press Copy.</li><li>Open ysf from your Home Screen, then Spotify Manager.</li><li>Paste it in "Link from Safari" and press Finish.</li></ol>
+      <button class="m-main" id="m-link-copy" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+      <p class="m-long" id="m-link"></p>
+      <p class="soft">Do it now: the link works only once and for a short time. Don't send it to anyone.</p>
+    </div>
+  </div>
+  <div class="screen" id="m-main" hidden>
+    <header>
+      <button class="m-icon go-home" id="m-home" type="button"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
+      <button class="m-icon" id="m-prev" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></button>
+      <h2 id="m-title"></h2>
+      <button class="m-icon" id="m-account" type="button"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Account</span></button>
+    </header>
+    <p id="m-note" role="status"></p>
+    <div class="scroll" id="m-scroll"><div id="m-body"></div></div>
+  </div>
+  <dialog id="m-sheet"></dialog>
+</main>
 <script src="images.js"></script>
 <script src="agent.js"></script>
+<script src="spotify.js"></script>
 <script src="hub.js"></script>
 <script id="vert" type="x-shader">
 attribute vec3 a, b;      // where the point is now, and where it goes next
