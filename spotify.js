@@ -97,7 +97,7 @@ async function api(path, query = {}, { method = 'GET', body } = {}, again = true
   if (res.status === 401 && again) { if (read().access === access) await renew(); return api(path, query, { method, body }, false); }
   const text = await res.text(); let data = null; try { data = JSON.parse(text); } catch {}
   if (!res.ok) throw new Trouble(explain(res, text, data), { status: res.status });
-  if (get) { if (!/^me\/(player|library)/.test(path)) answers.set(url, { at: Date.now(), data }); } else answers.clear();
+  if (get) { if (!/^me\/(player|library)/.test(path)) answers.set(url, { at: Date.now(), data }); } else if (!path.startsWith('me/player')) answers.clear();
   return data;
 }
 function explain(res, text, data) {
@@ -136,11 +136,12 @@ let stack = [], turn = 0;   // the open pages; "turn" changes with each page, so
 function go(draw, title) { stack.push({ draw, title }); open(); }
 function open() {
   const { draw, title } = stack.at(-1);
-  turn++; close(); $('m-title').textContent = title; $('m-title').dir = 'auto'; $('m-prev').hidden = stack.length < 2; $('m-home').hidden = stack.length > 1;
+  turn++; close(); const first = stack.length < 2; $('m-title').textContent = first ? '' : title; $('m-title').dir = 'auto'; $('m-prev').hidden = first; $('m-avatar').hidden = $('m-search').hidden = !first;
   $('m-note').textContent = ''; body.replaceChildren(); show('m-main'); $('m-scroll').scrollTop = 0; draw(body);
 }
 const start = () => { stack = []; go(overview, 'Spotify'); };
 $('m-prev').onclick = () => { stack.pop(); open(); };
+function tell(text) { $('m-note').textContent = text; clearTimeout(tell.end); tell.end = setTimeout(() => { $('m-note').textContent = ''; }, 6000); }
 
 function broken(box, e, retry) {
   if (e.ended) return;
@@ -167,7 +168,7 @@ const pages = (path, query = {}, pick = d => d, size = PAGE) => async at => {
 };
 // One choice out of a few, such as the period
 function choice(options, now, pick) {
-  const bar = el('div', { className: 'm-choice', role: 'group' });
+  const bar = el('div', { className: 'chips m-choice', role: 'group' });
   bar.append(...Object.entries(options).map(([id, text]) => el('button', { type: 'button', textContent: text, ariaPressed: String(id === now), onclick: e => {
     for (const b of bar.children) b.ariaPressed = String(b === e.currentTarget); pick(id);
   } })));
@@ -179,41 +180,77 @@ function cover(images, name) {
   if (url) { const img = el('img', { alt: '', loading: 'lazy', src: url }); img.onerror = () => img.remove(); box.append(img); }
   return box;
 }
-// A row: the picture and names open Spotify (or a page here), and "More" shows what can be done
-function row(images, name, title, line, open, more) {
+// Plays a song, album, artist or playlist on the device where Spotify is open. It changes nothing in his account
+const NOBODY = 'No active device. Open Spotify, play a song, then try again.';
+async function hear(x, button) {
+  button.disabled = true;
+  try { await api('me/player/play', {}, { method: 'PUT', body: x.uri.startsWith('spotify:track:') ? { uris: [x.uri] } : { context_uri: x.uri } }); tell(`Playing "${x.name}".`); setTimeout(() => look(), 900); }
+  catch (e) { tell(e.status === 404 ? NOBODY : said(e)); }
+  button.disabled = false;
+}
+// A row: the picture and names open Spotify (or a page here), "More" shows what can be done, and the round button plays
+function row(images, name, title, line, open, more, x) {
   const inside = [cover(images, name), el('span', { className: 'm-words' }, words('b', title), line && words('small', line))];
   const main = typeof open === 'function' ? el('button', { type: 'button', className: 'm-open', onclick: open }, ...inside)
     : open ? el('a', { className: 'm-open', href: open, target: '_blank', rel: 'noopener noreferrer' }, ...inside) : el('div', { className: 'm-open' }, ...inside);
-  return el('div', { className: 'm-row' }, main, more && el('button', { type: 'button', className: 'm-more', ariaLabel: 'More for ' + title, onclick: more }, icon('dots'), el('span', { textContent: 'More' })));
+  return el('div', { className: 'm-row' }, main, more && el('button', { type: 'button', className: 'm-more', ariaLabel: 'More for ' + title, onclick: more }, icon('dots'), el('span', { textContent: 'More' })),
+    /^spotify:(track|album|artist|playlist):/.test(x?.uri) && el('button', { type: 'button', className: 'm-hear', ariaLabel: 'Play ' + title, onclick: e => hear(x, e.currentTarget) }, icon('play')));
 }
-const songRow = (t, extra) => row(t.album?.images || t.images, 'music', t.name, [t.explicit === true && 'Explicit', names(t) || t.show?.name, t.duration_ms && time(t.duration_ms), extra].filter(Boolean).join(' · '), page(t), t.uri?.startsWith('spotify:track:') && (() => songSheet(t)));
-const artistRow = a => row(a.images, 'you', a.name, '', page(a), () => artistSheet(a));
-const albumRow = a => row(a.images, 'album', a.name, [names(a), a.release_date?.slice(0, 4), a.total_tracks && (a.total_tracks === 1 ? '1 song' : `${a.total_tracks} songs`)].filter(Boolean).join(' · '), page(a));
+const songRow = (t, extra) => row(t.album?.images || t.images, 'music', t.name, [t.explicit === true && 'Explicit', names(t) || t.show?.name, t.duration_ms && time(t.duration_ms), extra].filter(Boolean).join(' · '), page(t), t.uri?.startsWith('spotify:track:') && (() => songSheet(t)), t);
+const artistRow = a => row(a.images, 'you', a.name, '', page(a), () => artistSheet(a), a);
+const albumRow = a => row(a.images, 'album', a.name, [names(a), a.release_date?.slice(0, 4), a.total_tracks && (a.total_tracks === 1 ? '1 song' : `${a.total_tracks} songs`)].filter(Boolean).join(' · '), page(a), null, a);
 const size = p => (p.items || p.tracks)?.total;
-const playlistRow = p => row(p.images, 'list', p.name || 'Playlist', [size(p) != null && (size(p) === 1 ? '1 song' : `${size(p)} songs`), p.owner?.display_name && 'by ' + p.owner.display_name].filter(Boolean).join(' · '), () => go(box => songs(box, p), p.name || 'Playlist'));
+const playlistRow = p => row(p.images, 'list', p.name || 'Playlist', [size(p) != null && (size(p) === 1 ? '1 song' : `${size(p)} songs`), p.owner?.display_name && 'by ' + p.owner.display_name].filter(Boolean).join(' · '), () => go(box => songs(box, p), p.name || 'Playlist'), null, p);
 
 // ---- the first page ----
+const VIEWS = { all: 'All', favorites: 'Favorites', playlists: 'Playlists', top: 'Top' };
+const liked = box => list(box, pages('me/tracks'), x => x.track ? songRow(x.track) : '', 'You have no liked songs yet.');
+function greet(u) {
+  const plan = u.product && 'Plan: ' + u.product, fans = u.followers?.total != null && `${u.followers.total} followers`;
+  $('m-hi').textContent = `Hi, ${u.display_name || u.id || 'Youssef'}`; $('m-plan').textContent = [plan, fans].filter(Boolean).join(' · ');
+  $('m-avatar').replaceChildren(cover(u.images, 'you'));
+}
 function overview(box) {
-  const mine = turn, me = el('div', { className: 'm-me' }, loading()), now = el('section', { className: 'm-card', ariaLabel: 'Now playing' });
-  const load = async () => {
-    try {
-      const u = await profile(); if (mine !== turn) return;
-      const plan = u.product && 'Plan: ' + u.product, fans = u.followers?.total != null && `${u.followers.total} followers`;
-      me.replaceChildren(cover(u.images, 'you'), el('div', { className: 'm-words' }, words('b', u.display_name || u.id || 'Spotify'), el('small', { textContent: [plan, fans].filter(Boolean).join(' · ') || 'Spotify no longer shows apps like this your plan or followers.' })));
-      playing(now, mine);
-    } catch (e) { me.replaceChildren(); if (mine === turn) broken(me, e, load); }
+  const here = stack.at(-1), part = el('div'), draw = view => {
+    here.view = view; turn++; part.replaceChildren();
+    if (view === 'all') everything(part);
+    else if (view === 'favorites') { part.append(words('h3', 'Liked songs')); liked(part); }
+    else if (view === 'playlists') { part.append(words('h3', 'My playlists')); playlists(part); }
+    else { part.append(words('h3', 'Favorite songs')); top(part, 'tracks'); }
+  };
+  here.view ??= 'all';
+  box.append(el('h1', { className: 'big', id: 'm-hi', dir: 'auto', textContent: 'Hi' }), el('p', { className: 'm-soft', id: 'm-plan' }), choice(VIEWS, here.view, draw), part);
+  if (who) greet(who);
+  draw(here.view);
+}
+function everything(box) {
+  const mine = turn, now = el('section', { className: 'hero', ariaLabel: 'Now playing' }, el('div', {}, loading())), some = el('div'), trouble = el('div');
+  const load = async () => {   // the rest waits for the profile, so that one problem is said only once
+    try { greet(await profile()); } catch (e) { now.hidden = true; if (mine === turn) broken(trouble, e, load); return; }
+    if (mine !== turn) return;
+    now.hidden = false; playing(now, mine); few(some, mine);
   };
   const tile = (name, text, draw, title = text) => button(text, name, () => go(draw, title));
-  box.append(me, now, el('div', { className: 'm-tiles' },
+  box.append(trouble, el('div', { className: 'm-deck' }, now, el('section', { className: 'hero lime' },
+    el('div', {}, words('h3', 'My music type'), el('p', { textContent: 'The years and artists in your favorite songs.' }), el('div', { className: 'acts' }, button('Open my music type', 'go', () => go(type, 'My music type'), 'go'))), el('span', { className: 'm-art' }, icon('chart')))),
+  some, words('h3', 'Your music'), el('div', { className: 'm-tiles' },
     tile('heart', 'Favorite songs', b => top(b, 'tracks')), tile('you', 'Favorite artists', b => top(b, 'artists')),
     tile('chart', 'My music type', type), tile('pulse', 'Listening overview', listening, 'Listening'), tile('list', 'My playlists', playlists),
-    tile('music', 'Liked songs', b => list(b, pages('me/tracks'), x => x.track ? songRow(x.track) : '', 'You have no liked songs yet.')),
+    tile('music', 'Liked songs', liked),
     tile('album', 'Saved albums', b => list(b, pages('me/albums'), x => x.album ? albumRow(x.album) : '', 'You have no saved albums yet.')),
     tile('clock', 'Recently played', b => list(b, recent, x => x.track ? songRow(x.track, ago(x.played_at)) : '', 'Nothing here yet.')),
     tile('follow', 'Followed artists', b => list(b, followed, artistRow, "You don't follow any artists yet.")),
-    tile('find', 'Search', search)), el('p', { className: 'm-soft m-from', textContent: 'Music data and pictures come from Spotify.' }));
+    tile('find', 'Search', search)), el('p', { className: 'm-soft m-from', textContent: 'Music data and pictures come from Spotify. It no longer shows apps like this your plan or followers.' }));
   load();
 }
+// The first playlists, on the first page
+async function few(box, mine) {
+  try {
+    const { items } = await pages('me/playlists')(0); if (mine !== turn || !items.length) return;
+    box.replaceChildren(el('div', { className: 'bar-title' }, words('h3', 'Your playlists'), el('button', { type: 'button', textContent: 'See all', onclick: () => go(playlists, 'My playlists') })), ...items.slice(0, 3).map(playlistRow));
+  } catch (e) { box.replaceChildren(); if (mine === turn) broken(box, e, () => few(box, mine)); }
+}
+$('m-search').onclick = () => go(search, 'Search');
 const recent = async at => { const d = await api('me/player/recently-played', { limit: PAGE, ...(at && { before: at }) }); return { items: d?.items || [], next: d?.next && d.cursors?.before || null }; };
 const followed = async at => { const { artists } = await api('me/following', { type: 'artist', limit: PAGE, ...(at && { after: at }) }); return { items: artists.items.filter(Boolean), next: artists.next && artists.cursors?.after || null }; };
 function ago(when) {
@@ -221,24 +258,28 @@ function ago(when) {
   return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 // What plays now, on any device. The buttons need Premium and an open Spotify app.
-let watch = 0;
+let watch = 0, look = () => {};   // look() asks again what plays, if the first page is still open
 async function playing(box, mine) {
   clearTimeout(watch);
-  const note = el('p', { className: 'm-soft', role: 'status' }), title = el('h3', {}, icon('music'), 'Now playing');
-  const again = () => { if (mine === turn) playing(box, mine); };
+  const note = el('p', { role: 'status' }), again = look = () => { if (mine === turn) playing(box, mine); };
+  const refresh = kind => button('Refresh', 'again', again, kind), inside = (...kids) => box.replaceChildren(el('div', {}, ...kids));
   let d;
   try { d = await api('me/player/currently-playing', { additional_types: 'episode' }); }
-  catch (e) { if (mine !== turn) return; box.replaceChildren(title); broken(box, e, again); return; }
+  catch (e) { if (mine !== turn) return; inside(words('h3', 'Now playing')); broken(box.firstChild, e, again); return; }
   if (mine !== turn) return;
-  if (!d?.item) box.replaceChildren(title, el('p', { className: 'm-soft', textContent: d?.currently_playing_type === 'ad' ? 'An ad is playing.' : 'Nothing is playing. Open Spotify and play a song, then press Refresh.' }), button('Refresh', 'again', again, 'm-plain'));
+  if (!d?.item) inside(words('h3', d?.currently_playing_type === 'ad' ? 'An ad is playing' : 'Nothing is playing'), el('p', { textContent: 'Open Spotify and play a song, then press the round button.' }), el('div', { className: 'acts m-play' }, refresh('go')));
   else {
-    const act = (text, name, method, path) => { const b = button(text, name, async () => {
+    const t = d.item, act = (text, name, method, path, kind) => button(text, name, async () => {
       for (const x of bar.children) x.disabled = true; note.textContent = '';
       try { await api('me/player/' + path, {}, { method }); setTimeout(again, 900); }
-      catch (e) { note.textContent = e.status === 404 ? 'No active device. Open Spotify, play a song, then try again.' : said(e); for (const x of bar.children) x.disabled = false; }
-    }, 'm-plain'); return b; };
-    const bar = el('div', { className: 'm-play' }, d.is_playing ? act('Pause', 'pause', 'PUT', 'pause') : act('Play', 'play', 'PUT', 'play'), act('Next', 'next', 'POST', 'next'), button('Refresh', 'again', again, 'm-plain'));
-    box.replaceChildren(title, songRow(d.item, d.is_playing ? '' : 'paused'), bar, note);
+      catch (e) { note.textContent = e.status === 404 ? NOBODY : said(e); for (const x of bar.children) x.disabled = false; }
+    }, kind);
+    const bar = el('div', { className: 'acts m-play' }, d.is_playing ? act('Pause', 'pause', 'PUT', 'pause', 'go') : act('Play', 'play', 'PUT', 'play', 'go'), act('Next', 'next', 'POST', 'next'), refresh(''),
+      t.uri?.startsWith('spotify:track:') && button('More', 'dots', () => songSheet(t)));
+    const open = (...kids) => page(t) ? el('a', { href: page(t), target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('span', {}, ...kids);
+    inside(el('small', { textContent: d.is_playing ? 'Now playing' : 'Paused' }), el('h3', { dir: 'auto' }, open(t.name)), words('p', [t.explicit === true && 'Explicit', names(t) || t.show?.name].filter(Boolean).join(' · '), 'm-by'), bar, note);
+    box.append(open(cover(t.album?.images || t.images, 'music')));
+    box.lastChild.ariaLabel = 'Open in Spotify'; box.lastChild.className = 'm-now';
   }
   if (!$('music').hidden && !document.hidden) watch = setTimeout(() => { if (!$('music').hidden && !document.hidden) again(); }, 30000);
 }
@@ -262,7 +303,7 @@ function count(values) {   // [name, how many, percent], the biggest first
   return [...n].sort((a, b) => b[1] - a[1]).map(([name, many]) => [name, many, Math.round(many / values.length * 100)]);
 }
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const card = (title, about, ...kids) => el('section', { className: 'm-card' }, el('h3', {}, icon('chart'), title), about && el('p', { className: 'm-soft', textContent: about }), ...kids);
+const card = (title, about, ...kids) => el('section', { className: 'm-card' }, words('h3', title), about && el('p', { className: 'm-soft', textContent: about }), ...kids);
 // Lying bars. rows: [name, size, the text at the end]. The longest bar is the biggest size
 function bars(rows) {
   const most = Math.max(...rows.map(r => r[1]), 1);
@@ -362,7 +403,7 @@ sheet.onclick = e => { if (e.target === sheet) close(); };
 function confirm(title, text, yes, name, work, done) {
   const note = el('p', { className: 'm-error-text', role: 'alert' }), ok = button(yes, name, async () => {
     ok.disabled = no.disabled = true; note.textContent = '';
-    try { await work(); close(); $('m-note').textContent = done; clearTimeout(confirm.end); confirm.end = setTimeout(() => { $('m-note').textContent = ''; }, 6000); }
+    try { await work(); close(); tell(done); }
     catch (e) { note.textContent = said(e); ok.disabled = no.disabled = false; }
   }, 'm-main'), no = button('No', 'close', close, 'm-plain');
   pop(title, words('p', text), note, el('div', { className: 'm-two' }, no, ok));
@@ -404,7 +445,7 @@ function newPlaylist(t) {
     confirm('Create this playlist?', `A private playlist "${name}" will be made in your Spotify account${t ? `, with "${t.name}" in it` : ''}.`, 'Yes, create it', 'check', async () => {
       made ??= await api('me/playlists', {}, { method: 'POST', body: { name, public: false } });
       if (t) try { await put(made, t); } catch (e) { throw new Trouble('The playlist is made, but the song was not added. ' + said(e) + ' Press Yes to add it.'); }
-      if (stack.at(-1).title === 'My playlists') open();
+      if (stack.at(-1).title === 'My playlists' || stack.at(-1).view === 'playlists') open();
     }, 'Playlist created.');
   } }, field, next));
   field.focus();

@@ -1,6 +1,6 @@
 # ysf
 
-A personal web app for iPhone: golden glasses of points on midnight navy, installable from Safari.
+A personal web app for iPhone: golden glasses of points on black, installable from Safari.
 
 No build step. `index.html` holds the pages, `opening.js` the animation, `home.js` and `home.css` the Home dashboard (with the menu and bottom bar), `hub.js` and `hub.css` moving around (`PLACES`) and the page with all cards, `agent.js` and `agent.css` the AI Chat card, `images.js` its images (kept in the phone's database `ysf.images`, the chats hold only their ids), `sw.js` makes it open offline.
 
@@ -12,7 +12,7 @@ The agent uses the Gemini or Claude API with a key that is typed in the app and 
 - After any change: raise the cache number in `sw.js` and `version` in `agent.js`.
 - Add a card: put it in `CARDS` and `PLACES` in `hub.js`, with its own `<main>` in `index.html`, its own files, and saved data under its own names (`ysf.<card>`). `ysf.agent` and `ysf.chats` belong to AI Chat; never rename them. "Delete all data" in `agent.js` lists the names it erases, so add new ones there.
 - Modes (instructions and examples): `MODES` in `agent.js`.
-- Design: midnight navy and purple, gold for the glasses and small accents, teal for learning and "connected" (red only for delete and warnings), at the top of `index.html`. Icons are the `<symbol>`s there: `i-` plus a name. The glasses of points are yssf's sign: never replace them. They are drawn in `opening.js` (first page) and `agent.js` (`glasses`, everywhere else); `icons/logo.svg` is the drawing of the app icon.
+- Design: black with a pink and purple glow in the top corner, lime for what is chosen and the main buttons, lavender for the big cards, gold only for the glasses (red only for delete and warnings), at the top of `index.html`. Shared pieces (`.chips`, `.hero`, `.thumb`) are at the top of `agent.css`, the rows (`.rows`) in `home.css`. The font is Plus Jakarta Sans, in `fonts/`. Icons are the `<symbol>`s there: `i-` plus a name. The glasses of points are yssf's sign: never replace them. They are drawn in `opening.js` (first page) and `agent.js` (`glasses`, everywhere else); `icons/logo.svg` is the drawing of the app icon.
 - Models and limits: `CONFIG` at the top of `agent.js`. `imageModel` creates images with the Gemini key; Google has no free plan for it.
 - Search: the Search button asks for one searched answer (`search: true` on the message). Gemini uses its `google_search` tool, which needs a key with billing; Claude uses `web_search`. The costs shown in the app are in `askSearch` in `agent.js`.
-- Spotify Manager: `spotify.js`, `spotify.css` (this card has its own green colors). Login with OAuth PKCE and the owner's own Client ID, typed in the app; there is no client secret. The redirect URI is the address of the app, with the last `/`. Everything is saved under `ysf.spotify`. Personal apps get no genres, plan or followers since 2026.
+- Spotify Manager: `spotify.js`, `spotify.css` (Spotify's green for its buttons and diagrams; covers are never cropped or covered, as Spotify asks). Login with OAuth PKCE and the owner's own Client ID, typed in the app; there is no client secret. The redirect URI is the address of the app, with the last `/`. Everything is saved under `ysf.spotify`. Personal apps get no genres, plan or followers since 2026.

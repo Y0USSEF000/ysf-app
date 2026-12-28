@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 26,                                   // keep in step with the cache number in sw.js
+  version: 27,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -42,10 +42,10 @@ function show(id) {
   window.onScreen?.(id);
 }
 
-// The icons are drawn in index.html; every button keeps its label next to its icon
-function icon(name) {
+// The icons are drawn in index.html. A button with only an icon keeps its name for screen readers
+function icon(name, look = '') {
   const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag), svg = make('svg'), use = make('use');
-  svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
+  svg.setAttribute('class', 'i ' + look); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#i-' + name); svg.append(use);
   return svg;
 }
 
@@ -550,10 +550,10 @@ function redraw() { log.replaceChildren(...chat.messages.map(bubble)); marks(); 
 // The mode belongs to the chat, and counts for the next answers
 function showMode() {
   const mode = modeOf(chat), tries = log.querySelector('.tries');
-  for (const b of $('modes').children) b.ariaPressed = String(MODES[b.value] === mode);
+  for (const b of $('modes').children) { b.ariaPressed = String(MODES[b.value] === mode); if (MODES[b.value] === mode) $('modes').scrollLeft = b.offsetLeft - ($('modes').clientWidth - b.offsetWidth) / 2; }   // the chosen one is always in sight
   tries?.replaceChildren(el('p', { className: 'soft', textContent: mode.about }), ...mode.tries.map(text => el('button', { type: 'button', onclick: () => {
     box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length);
-  } }, icon(modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }), icon('go'))));
+  } }, icon(modeId(chat), 'thumb t-' + modeId(chat)), el('span', { dir: 'auto', textContent: text.trim() }), icon('go'))));
 }
 $('modes').append(...Object.entries(MODES).map(([id, mode]) => el('button', { type: 'button', value: id,
   onmousedown: e => e.preventDefault(),   // the keyboard stays open
@@ -765,7 +765,7 @@ function listChats() {
       if (c === chat) { run?.abort(); run = null; }
       chats = chats.filter(x => x !== c); saveChats(); pictures.drop(imageIds(c.messages)); listChats();
     } }, icon('delete'), el('span', { textContent: 'Delete' }));
-    return el('div', { className: 'chatrow' }, el('button', { type: 'button', onclick: () => c === chat && run ? show('chat') : openChat(c) }, icon(modeId(c)), el('span', { dir: 'auto', textContent: c.title }), el('small', { textContent: modeOf(c).name })), del);
+    return el('div', { className: 'chatrow' }, el('button', { type: 'button', onclick: () => c === chat && run ? show('chat') : openChat(c) }, icon(modeId(c), 'thumb t-' + modeId(c)), el('span', { dir: 'auto', textContent: c.title }), el('small', { textContent: modeOf(c).name })), del);
   }));
   $('no-chats').hidden = chats.length > 0;
 }
@@ -997,7 +997,7 @@ window.leaveAgent = () => {
   place = $('chat').hidden || atEnd() ? null : log.scrollTop;
   $('app').hidden = true;
 };
-// screen: 'chat', 'list' or 'settings'. mode and text start a new chat, chat opens a saved one, part is a place in Settings.
+// screen: 'chat', 'list' or 'settings'. mode and text start a new chat, chat opens a saved one, part is a place in Settings, 'ai' or 'memory'.
 window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) => {
   const again = !$('chat').hidden; wish = null;
   $('app').hidden = false; refit();
@@ -1009,7 +1009,7 @@ window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) =
   if (screen === 'list') { showKey(false); listChats(); show('list'); }
   else if (screen === 'settings') {
     $('open-settings').click(); $('settings-form').scrollTop = 0;
-    if (part === 'ai') { fromHome = true; $('ai-part').scrollIntoView({ block: 'start' }); }
+    if (part) { fromHome = true; $(part + '-part').scrollIntoView({ block: 'start' }); }
   } else if (id) {
     const c = chats.find(c => c.id === id);
     if (c === chat && run) { show('chat'); toEnd(); } else openChat(c);
@@ -1024,6 +1024,6 @@ window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) =
   }
 };
 window.agentNow = () => ({ you: me.you, ai: AIS[me.use].name, connected: !!mine().key,
-  recent: chats.map(c => ({ id: c.id, title: c.title, mode: modeOf(c).name, icon: modeId(c), at: c.at, begun: c.id })).sort((a, b) => (b.at || b.begun) - (a.at || a.begun)).slice(0, 3) });
+  chats: chats.map(c => ({ id: c.id, title: c.title, mode: modeOf(c).name, icon: modeId(c), at: c.at, begun: c.id })).sort((a, b) => (b.at || b.begun) - (a.at || a.begun)) });
 addEventListener('pageshow', refit); refit();
 }

@@ -1,5 +1,22 @@
-/* The colors are at the top of index.html. One bright button per screen is the main action; the others are dark glass */
-#app{background:var(--back);font:400 17px/1.5 var(--ui)}
+/* The colors are at the top of index.html. One lime button per screen is the main action; the others are dark */
+/* Shared by all parts: chips to choose from, the colored squares of the rows, big light cards, and names only for screen readers */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.chips::-webkit-scrollbar{display:none}
+:is(#dash,#app,#music) .chips button{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:46px;padding:0 18px;border-radius:23px;background:var(--chip);color:var(--white);font:500 16px/1 var(--ui)}
+:is(#dash,#app,#music) .chips button[aria-pressed=true]{background:var(--lime);color:var(--ink);font-weight:700}
+.big{margin:0 0 16px;font:600 34px/1.15 var(--ui);letter-spacing:-.02em;overflow-wrap:anywhere}
+.i.thumb{width:56px;height:56px;padding:15px;border-radius:16px;color:var(--ink);stroke-width:1.8}
+.t-chat{background:linear-gradient(140deg,#e6c4f8,#b57be0)}.t-code{background:linear-gradient(140deg,#e6efa4,#b3c63f)}.t-freelance{background:linear-gradient(140deg,#fbcadd,#e27aa8)}
+.t-study{background:linear-gradient(140deg,#c5e2fb,#6fa9e2)}.t-ideas{background:linear-gradient(140deg,#ffe0c6,#f29a72)}.t-spotify{background:linear-gradient(140deg,#a5f3c0,#3fce77)}.t-ai{background:linear-gradient(140deg,#fff,#c9bfe0)}
+.hero{display:flex;align-items:stretch;border-radius:30px;background:var(--lav);color:var(--ink);overflow:hidden}
+.hero>div{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 0 16px 20px}
+.hero :is(h2,h3){margin:0 0 6px;font:700 22px/1.2 var(--ui);color:var(--ink);overflow-wrap:anywhere}
+.hero p{margin:0 0 14px;color:#2b1838;font-size:15px;line-height:1.4}
+.acts{display:flex;align-items:center;gap:2px;margin-top:auto}
+:is(#dash,#music) .acts button{flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border-radius:50%;background:none;color:var(--ink)}
+:is(#dash,#music) .acts .go{width:58px;height:58px;margin-right:6px;background:var(--plum);color:var(--white)}
+:is(#app,#hub) .icon span,#music .m-icon span,.acts span,.m-more span,.m-hear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#app{background:var(--back-soft);font:400 17px/1.5 var(--ui)}
 #app h2,#app button,#app label,#app header{font-family:var(--ui)}
 .i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app button,#hub .icon{display:flex;align-items:center;justify-content:center;gap:10px}
@@ -10,21 +27,23 @@
 
 /* Screens */
 .screen{height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.screen header{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 12px 8px}
-.screen header h2{flex:1;margin:0;padding:0 6px;font-size:26px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen header{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+.screen header h2{flex:1;margin:0;padding:0 6px;font-size:23px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #agent-name{text-align:center}
-:is(#app,#hub) .icon{flex:none;flex-direction:column;gap:3px;width:auto;min-width:58px;height:56px;min-height:0;padding:0 5px;border:1px solid transparent;border-radius:18px;background:var(--glass);box-shadow:none;color:var(--white);font-size:15px;font-weight:500}
-.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 24px}
+:is(#app,#hub) .icon{position:relative;flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--chip);color:var(--white)}
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 28px}
+.scroll,#dash>div{mask-image:linear-gradient(#0000,#000 12px,#000 calc(100% - 24px),#0000)}   /* the page fades out above the floating bar */
 .scroll p{margin:0 0 14px}
-.lead{font:700 30px/1.15 var(--ui);margin:0 0 12px!important}
+.lead{font:600 30px/1.15 var(--ui);margin:0 0 12px!important}
 .soft{color:var(--soft);font-size:15px}
-#app a{color:var(--violet)}
+#app a{color:var(--accent)}
 .steps{margin:0 0 20px;padding-left:22px}.steps li{margin-bottom:8px}
-.card{margin:0 0 16px;padding:18px 16px 2px;border:1px solid transparent;border-radius:22px;background:var(--glass);box-shadow:var(--glow)}
+.card{margin:0 0 16px;padding:20px 18px 4px;border-radius:28px;background:var(--card)}
 #your-data{margin-top:16px;padding-bottom:18px}
 
 /* Fields and buttons */
 .field{margin-bottom:20px}
+:is(.field,.editor) :is(input,textarea,select){scroll-margin:14px 0 30px}
 .field label{display:block;margin-bottom:6px;font-weight:700}
 .field input,.field textarea,.field select{width:100%;min-height:52px;padding:13px 14px;border:1px solid var(--edge);border-radius:18px;background:var(--black);color:var(--white);font:400 17px/1.4 var(--ui)}
 .field input{appearance:none}
@@ -34,14 +53,14 @@
 .switch label{flex:1;margin:0}
 .switch input{appearance:none;flex:none;width:52px;height:32px;min-height:0;padding:0;border:1px solid var(--edge);border-radius:20px;background:var(--line);position:relative}
 .switch input::after{content:"";position:absolute;inset:2px auto 2px 2px;width:26px;border-radius:13px;background:var(--white);transition:transform .2s}
-.switch input:checked{background:#9333ff;border-color:var(--violet)}.switch input:checked::after{transform:translateX(20px)}
+.switch input:checked{background:var(--lime);border-color:var(--lime)}.switch input:checked::after{background:var(--ink);transform:translateX(20px)}
 #app :is(input,textarea,select,a,pre,.me):focus-visible{outline:2px solid var(--white);outline-offset:2px}
-#app .plain{border:1px solid transparent;background:var(--glass);box-shadow:var(--glow);color:var(--white)}
+#app .plain{background:var(--chip);color:var(--white)}
 .error,#app .field .error{color:var(--red)}
 #app .danger,#forget{color:var(--red)!important}
-#app .danger-now{box-shadow:none;background:#b3261e;color:var(--white)}
-#app h3{display:flex;align-items:center;gap:10px;margin:28px 0 14px;font:700 21px/1.2 var(--ui)}
-#app h3 .i{color:var(--violet)}
+#app .danger-now{background:#b3261e;color:var(--white)}
+#app h3{display:flex;align-items:center;gap:10px;margin:28px 0 14px;font:600 21px/1.2 var(--ui)}
+#app h3 .i{color:var(--accent)}
 #app .card h3{margin-top:0}
 .row,.keyrow{display:flex;gap:8px}
 #app .row button{flex:1;gap:5px;min-width:0;min-height:52px;padding:0;border-radius:18px;font-size:17px}
@@ -50,40 +69,41 @@
 #app .keyrow button{flex:none;gap:6px;width:92px;min-height:52px;border-radius:18px;font-size:17px}
 #app .keytext{margin:0 0 10px;overflow-wrap:anywhere;font:16px/1.4 ui-monospace,Menlo,monospace}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
-#app .pick button{flex-direction:column;gap:6px;min-height:72px;border:1px solid transparent;border-radius:24px;background:var(--glass);box-shadow:none;color:var(--white)}
-#app .pick button[aria-pressed=true]{background:var(--main);box-shadow:none}
+#app .pick button{flex-direction:column;gap:6px;min-height:72px;border-radius:24px;background:var(--card);color:var(--white)}
+#app .pick button[aria-pressed=true]{background:var(--main);color:var(--ink)}
 .pick small{font:400 15px/1.2 var(--ui)}
 
 /* List of chats */
 #list-new{margin-bottom:18px}
-.chatrow{display:flex;margin-bottom:12px;border:1px solid transparent;border-radius:20px;background:var(--glass);box-shadow:var(--glow)}
-#app .chatrow button{min-height:70px;background:none;box-shadow:none;color:var(--white);border-radius:20px;font-size:17px;font-weight:500}
-#app .chatrow button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:22px 1fr;gap:5px 12px;padding:0 4px 0 14px;align-content:center;text-align:start}
-.chatrow button:first-child .i{grid-row:1/3;color:var(--violet)}
-.chatrow button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.chatrow{display:flex;align-items:center;margin-bottom:6px}
+#app .chatrow button{min-height:70px;background:none;color:var(--white);border-radius:20px;font-size:17px;font-weight:500}
+#app .chatrow button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:56px 1fr;gap:4px 14px;padding:0 10px 0 0;align-content:center;text-align:start}
+.chatrow button:first-child .i{grid-row:1/3}
+.chatrow button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25;align-self:end;font-weight:600}
 .chatrow small{color:var(--soft);font:400 15px/1.2 var(--ui)}
-#app .chatrow button:last-child{flex:none;flex-direction:column;gap:4px;width:68px;padding:0;color:var(--soft);font-size:15px}
-#app .chatrow button.sure{color:var(--red)}
+#app .chatrow button:last-child{position:relative;flex:none;width:46px;min-height:46px;padding:0;border-radius:23px;background:var(--chip);font-size:15px}
+.chatrow button:last-child:not(.sure) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app .chatrow button.sure{gap:4px;width:88px;color:var(--red)}
 
 /* Chat */
 #log{-webkit-user-select:text;user-select:text}
 .mine{margin-bottom:14px}
-.me{width:fit-content;max-width:85%;margin:0 0 0 auto;padding:11px 16px;border-radius:22px 22px 6px 22px;background:var(--main);color:var(--white);white-space:pre-wrap;overflow-wrap:anywhere}
+.me{width:fit-content;max-width:85%;margin:0 0 0 auto;padding:11px 16px;border-radius:22px 22px 6px 22px;background:var(--lav);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .ai{position:relative;margin:0 0 18px;overflow-wrap:anywhere}
-.ai:not(.hello,:empty){margin-top:30px;padding:22px 16px 4px;border:1px solid transparent;border-radius:24px;background:var(--glass);box-shadow:var(--glow)}
+.ai:not(.hello,:empty){margin-top:30px;padding:22px 16px 4px;border-radius:24px;background:var(--card)}
 #app .ai.error{margin-top:0;padding:16px;border-color:var(--red)}
 #app .ai h3{display:block;margin:18px 0 8px;font-size:19px;line-height:1.3}
-.ai ul,.ai ol{margin:0 0 14px;padding-inline-start:24px}.ai li{margin-bottom:6px}.ai li::marker{color:var(--violet)}
+.ai ul,.ai ol{margin:0 0 14px;padding-inline-start:24px}.ai li{margin-bottom:6px}.ai li::marker{color:var(--accent)}
 .ai pre{margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--black);overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left}
-.ai code{font:.9em ui-monospace,Menlo,monospace}.ai pre code{font-size:inherit}.ai :not(pre)>code{padding:1px 5px;border-radius:5px;background:var(--black);color:var(--violet)}
+.ai code{font:.9em ui-monospace,Menlo,monospace}.ai pre code{font-size:inherit}.ai :not(pre)>code{padding:1px 5px;border-radius:5px;background:var(--black);color:var(--accent)}
 .tools{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;font-size:15px}
 .tools a{display:inline-block;padding:8px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#app .tools button{gap:6px;width:auto;min-width:44px;min-height:44px;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:16px;font-weight:500}
+#app .tools button{gap:6px;width:auto;min-width:44px;min-height:44px;padding:0;background:none;color:var(--soft);font-size:16px;font-weight:500}
 .tools .i{width:18px;height:18px}
 /* Where a searched answer comes from */
 .found{margin:4px 0 6px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
 .found p{display:flex;gap:8px;margin:0 0 4px;color:var(--soft)}
-.found .i{width:18px;height:18px;margin-top:2px;color:var(--violet)}
+.found .i{width:18px;height:18px;margin-top:2px;color:var(--accent)}
 .found>a{display:block;padding:9px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .found>div{margin:8px 0;overflow-x:auto}
 /* What can be done with a message: always there on the last one, after a tap on older ones */
@@ -92,58 +112,56 @@
 #app .regen{display:none}#app .ai.last .regen{display:flex}
 #app .running :is(.regen,.edit),#app .running.running .regen{display:none}
 .editor{margin-bottom:18px}
-.editor textarea{display:block;width:100%;min-height:96px;max-height:40vh;padding:12px 16px;border:1px solid var(--violet);border-radius:22px;background:var(--black);color:var(--white);font:400 17px/1.4 var(--ui);resize:vertical}
+.editor textarea{display:block;width:100%;min-height:96px;max-height:40vh;padding:12px 16px;border:1px solid var(--accent);border-radius:22px;background:var(--black);color:var(--white);font:400 17px/1.4 var(--ui);resize:vertical}
 .editor p{margin:8px 0;color:var(--soft);font-size:15px}
 .editor p.error{color:var(--red)}
 .busy{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:16px;margin-bottom:18px}
 
 /* Empty chat */
 .meet{display:flex;align-items:center;gap:10px;margin-bottom:18px}
-#app .hello{position:relative;flex:1;min-width:0;margin:0;padding:16px 18px 2px;border-radius:22px;background:var(--glass);border:1px solid transparent;box-shadow:var(--glow);font-size:19px;line-height:1.35}
-.hello::before{content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;margin-top:-7px;background:#151522;border:solid #34344a;border-width:0 0 1px 1px;transform:rotate(45deg)}
-.hello .i{position:absolute;right:-9px;top:-15px;color:var(--violet)}
+#app .hello{position:relative;flex:1;min-width:0;margin:0;padding:16px 18px 2px;border-radius:22px;background:var(--card);font-size:19px;line-height:1.35}
+.hello::before{content:"";position:absolute;left:-6px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:2px;background:var(--card);transform:rotate(45deg)}
+.hello .i{position:absolute;right:-9px;top:-15px;color:var(--accent)}
 .typing :is(.logo,.hello .i){display:none}.typing .hello::before{display:none}
 .tries .soft{display:flex;align-items:center;gap:12px;text-align:center}
 .tries .soft::before,.tries .soft::after{content:"";flex:1 0 18px;height:1px;background:linear-gradient(90deg,transparent,#ffffff33)}
 .tries .soft::after{transform:scaleX(-1)}
-#app .tries button{justify-content:flex-start;gap:12px;min-height:60px;margin-bottom:12px;padding:8px 14px 8px 9px;border:1px solid transparent;border-radius:30px;background:var(--glass);box-shadow:var(--glow);color:var(--white);font:400 17px/1.3 var(--ui);text-align:start}
+#app .tries button{justify-content:flex-start;gap:12px;min-height:60px;margin-bottom:12px;padding:8px 14px 8px 9px;border-radius:24px;background:var(--card);color:var(--white);font:400 17px/1.3 var(--ui);text-align:start}
 .tries span{flex:1;min-width:0}
-.tries .i{color:var(--violet)}
-.tries .i:first-child{width:42px;height:42px;padding:9px;border-radius:21px;background:#9333ff24}
+.tries .i:last-child{color:var(--soft)}
+.tries .i.thumb{width:46px;height:46px;padding:11px;border-radius:14px}
 
 /* Modes and message box */
 /* Only the chosen mode shows its icon */
-#modes{display:flex;gap:2px;margin:4px 10px 0;padding:3px;border:1px solid transparent;border-radius:22px;background:var(--glass);box-shadow:var(--glow)}
-#app #modes button{flex:1 1 auto;flex-direction:column;gap:3px;width:auto;min-height:54px;padding:0 2px;border-radius:24px;background:none;box-shadow:none;color:var(--soft);font-size:15px;font-weight:500}
-#modes .i{display:none;width:26px;height:26px;stroke-width:1.8}
+#modes{gap:6px;padding:6px 16px 2px}#app #modes button{padding:0 14px}
+#modes .i{display:none;width:20px;height:20px}
 #modes [aria-pressed=true] .i{display:block;animation:pop .25s ease-out}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
-#app #modes button[aria-pressed=true]{background:var(--main);box-shadow:none;color:var(--white);font-weight:700}
 #ask{display:flex;align-items:flex-end;gap:8px;padding:8px 12px 2px}
-#ask textarea{flex:1;min-width:0;min-height:60px;max-height:140px;padding:17px 20px;border:1px solid transparent;border-radius:30px;background:var(--glass);box-shadow:var(--glow);color:var(--white);font:400 17px/1.4 var(--ui);resize:none}
-#app :is(.field,#ask) :is(input,textarea)::placeholder{color:#a29fbb;opacity:1}
-#app #ask :is(#add,#search){width:54px;min-width:54px;padding:0;gap:2px;border:1px solid transparent;border-radius:27px;background:var(--glass);box-shadow:var(--glow);font-weight:500}
-#app #ask #search[aria-pressed=true]{background:var(--main);box-shadow:none;font-weight:700}
+#ask textarea{flex:1;min-width:0;min-height:52px;max-height:140px;padding:13px 18px;border:0;border-radius:26px;background:var(--chip);color:var(--white);font:400 17px/1.4 var(--ui);resize:none}
+#app :is(.field,#ask) :is(input,textarea)::placeholder{color:#aaa7b8;opacity:1}
+#app #ask .icon{height:52px;width:48px}
+#app #ask #search[aria-pressed=true]{background:var(--main);color:var(--ink)}
 #app #ask button:disabled{color:var(--soft)}
-:is(#more,#ask-search){margin:8px 12px 0;padding:12px;border:1px solid transparent;border-radius:20px;background:var(--glass);box-shadow:var(--glow)}
+:is(#more,#ask-search){margin:8px 12px 0;padding:12px;border-radius:20px;background:var(--card)}
 #ask-search .row{margin-top:12px}#ask-search p{margin:0 4px!important}
 :is(#more,#ask-search) p{margin:10px 4px 0;color:var(--soft);font-size:15px;line-height:1.35}
-#tray{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px;border:1px solid transparent;border-radius:24px;background:var(--glass);box-shadow:var(--glow)}
+#tray{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px;border-radius:24px;background:var(--card)}
 #thumb{flex:none;width:64px;height:64px;border-radius:16px;object-fit:cover}
-#tray-icon{flex:none;display:flex;padding-left:8px;color:var(--violet)}
+#tray-icon{flex:none;display:flex;padding-left:8px;color:var(--accent)}
 #tray p{flex:1;min-width:0;margin:0 0 0 4px;font-size:15px;line-height:1.3}
 .me img,.ai img{display:block;max-width:100%;height:auto;border-radius:14px}
 .me img{margin:2px 0 6px}
 .ai img{width:100%;margin-bottom:12px}
-#app #ask #send{width:60px;height:60px;border-radius:30px;background:var(--main);box-shadow:none;font-weight:700}
-#app #ask #send:disabled{background:var(--glass);box-shadow:none;color:var(--soft)}
+#app #ask #send{width:52px;background:var(--main);color:var(--ink)}
+#app #ask #send:disabled{background:var(--chip);color:var(--soft)}
 .typing #ask textarea{max-height:min(140px,var(--vh) - 216px - var(--nav))}   /* a long text never pushes Send under the keyboard */
 /* With the keyboard open, a photo or the Add menu takes the place of the modes */
 .typing:has(:is(#tray,#more,#ask-search):not([hidden])) #modes{display:none}
 /* Sideways with the keyboard open: keep the little room for the message box */
-.low #modes,.low #more p,.low header span{display:none}.low #log{padding-block:0}.low #ask{padding-block:4px}.low #ask textarea{max-height:72px}#app.low header .icon{height:40px}
+.low #modes,.low #more p,.low header span{display:none}.low #log{padding-block:0}.low #ask{padding-block:4px}.low #ask textarea{max-height:72px}#app.low header .icon{height:44px}
 
-#share-text{margin:0;padding:16px;border:1px solid transparent;border-radius:24px;background:var(--glass);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 var(--ui);-webkit-user-select:text;user-select:text}
+#share-text{margin:0;padding:16px;border-radius:24px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 var(--ui);-webkit-user-select:text;user-select:text}
 #edges{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 @media (prefers-reduced-motion:reduce){#app *,#app ::after{animation:none!important;transition:none!important}}
-@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}.screen header{gap:5px;padding-inline:8px}#app .icon{min-width:51px;padding:0 2px}#chat header h2{padding-inline:0;font-size:23px}#ask{gap:5px;padding-inline:8px}#app #ask :is(#add,#search){width:50px;min-width:50px;font-size:14px}#ask textarea{padding-inline:14px}}
+@media (max-width:360px){#app .row button{font-size:15px}#app .hello{font-size:17px;padding-inline:14px}.screen header{gap:6px;padding-inline:12px}:is(#app,#hub) .icon{width:46px;height:46px}#chat header h2{padding-inline:0;font-size:21px}#ask{gap:5px;padding-inline:8px}#app #ask .icon{width:44px}#ask textarea{padding-inline:14px}.big{font-size:29px}.hero>div{padding-left:16px}.hero :is(h2,h3){font-size:20px}}
