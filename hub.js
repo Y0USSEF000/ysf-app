@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 const CARDS = [
   { id: 'chat', icon: 'chat', name: 'AI Chat', line: 'Ask yssf anything' },
   { id: 'spotify', icon: 'music', name: 'Spotify Manager', line: 'Your songs and playlists' },
+  { id: 'fiverr', icon: 'freelance', name: 'Fiverr Manager', line: 'Your gig, day by day' },
 ];
 // Every place: the <main> it is in, and the button of the bottom bar that lights up
 const PLACES = {
@@ -15,6 +16,7 @@ const PLACES = {
   chat: { page: 'app', bar: 'chats', open: more => window.openAgent({ screen: 'chat', ...more }) },
   chats: { page: 'app', open: () => window.openAgent({ screen: 'list' }) },
   settings: { page: 'app', open: more => window.openAgent({ screen: 'settings', ...more }) },
+  fiverr: { page: 'fiverr', bar: 'home', open: more => window.openFiverr(more) },
   spotify: { page: 'music', open: again => window.openMusic(again) },
 };
 const LEAVE = { app: () => window.leaveAgent(), music: () => window.leaveMusic() };   // these keep what is open and typed

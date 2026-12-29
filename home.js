@@ -28,6 +28,7 @@ function draw() {
   for (const b of $('views').children) if (b.value) b.ariaPressed = String(b.value === view);
   $('hi-title').textContent = title; $('hi-line').textContent = line; $('quick-part').hidden = view !== 'all';
   $('hi-go').replaceChildren(icon(sign)); $('hi-go').ariaLabel = 'New chat: ' + title;
+  const { due, line: when } = window.fiverrNow(); $('due').hidden = !due; $('due-line').textContent = when;
   $('ai-name').textContent = now.ai;
   $('ai-state').textContent = now.connected ? 'Connected' : 'Not connected'; $('ai-state').className = now.connected ? 'on' : '';
   const chats = now.chats.filter(c => !shows || shows.includes(c.icon)).slice(0, 3);
@@ -59,6 +60,7 @@ $('home-ask').onsubmit = e => {
 };
 field.onfocus = () => setTimeout(() => { if (document.activeElement === field) $('home-ask').scrollIntoView({ block: 'nearest' }); }, 400);   // after the keyboard is open
 for (const b of $('quick').children) if (b.value) b.onclick = () => window.go('chat', { mode: b.value });
+$('due').onclick = () => window.go('fiverr', { view: 'inbox' });
 $('change').onclick = () => window.go('settings', { part: 'ai' });
 
 // There is nothing yet that makes notices, so the bell says so and never shows a number

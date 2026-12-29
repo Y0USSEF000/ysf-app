@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 // Models and limits, all in one place
 const CONFIG = {
-  version: 27,                                   // keep in step with the cache number in sw.js
+  version: 28,                                   // keep in step with the cache number in sw.js
   models: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' },   // the cheapest suitable ones
   historyMessages: 20, historyChars: 60000,     // the most that is sent again with each message
   slowAfter: 15, stopAfter: 60,                 // seconds without any sign from the AI
@@ -868,12 +868,12 @@ $('close-settings').onclick = () => { showKey(false); if (fromHome) { window.go(
 // ---- a new chat that starts on Home, in one mode and perhaps with a message ----
 let wish = null;   // kept while he adds a key or answers the first questions
 function begin(now) {   // now: send the message at once. After adding a key it only waits in the box
-  const { mode, text } = wish, draft = box.value; wish = null;
+  const { mode, text, wait } = wish, draft = box.value; wish = null;
   if (text) { add(); setSearch(false); }   // a photo or search chosen earlier in the chat does not go with it
   openChat(); chat.mode = MODES[mode] ? mode : 'chat'; showMode();
   if (!text) return;
-  box.value = text; plain = ''; grow();
-  if (now) { send(); if (!box.value) { box.value = draft; grow(); } }
+  box.value = wait && draft ? draft.includes(text) ? draft : `${text}\n\n${draft}` : text; plain = ''; grow();   // never loses what he was typing
+  if (now && !wait) { send(); if (!box.value) { box.value = draft; grow(); } }
 }
 
 // ---- first meeting: asked once, then only in Settings ----
@@ -963,7 +963,7 @@ $('open-wipe').onclick = () => { showKey(false); show('wipe'); };
 $('close-wipe').onclick = $('keep').onclick = () => show('settings');
 $('wipe-now').onclick = async () => {
   run?.abort(); wiped = true;
-  try { for (const k of ['ysf.agent', 'ysf.chats', 'ysf.spotify']) localStorage.removeItem(k); } catch {}
+  try { for (const k of ['ysf.agent', 'ysf.chats', 'ysf.spotify', 'ysf.fiverr']) localStorage.removeItem(k); } catch {}
   await Promise.race([pictures.wipe().catch(() => {}), new Promise(ok => setTimeout(ok, 3000))]);
   location.reload();
 };
@@ -997,8 +997,8 @@ window.leaveAgent = () => {
   place = $('chat').hidden || atEnd() ? null : log.scrollTop;
   $('app').hidden = true;
 };
-// screen: 'chat', 'list' or 'settings'. mode and text start a new chat, chat opens a saved one, part is a place in Settings, 'ai' or 'memory'.
-window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) => {
+// screen: 'chat', 'list' or 'settings'. mode and text start a new chat (with wait, the text stays in the box until he sends it), chat opens a saved one, part is a place in Settings, 'ai' or 'memory'.
+window.openAgent = ({ screen = 'chat', mode, text = '', wait, chat: id, part } = {}) => {
   const again = !$('chat').hidden; wish = null;
   $('app').hidden = false; refit();
   if (!started && mine().key) {
@@ -1014,7 +1014,7 @@ window.openAgent = ({ screen = 'chat', mode, text = '', chat: id, part } = {}) =
     const c = chats.find(c => c.id === id);
     if (c === chat && run) { show('chat'); toEnd(); } else openChat(c);
   } else if (mode) {
-    wish = { mode, text };
+    wish = { mode, text, wait };
     if (!mine().key) setup(me.use); else if (!me.you && !me.met) meet(); else begin(true);
   } else if (!mine().key) setup(me.use);
   else if (!chat) meet();

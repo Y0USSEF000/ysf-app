@@ -1,23 +1,24 @@
 /* Card 2: Spotify Manager. The look of the whole app, with Spotify's green for buttons and diagrams.
-   .screen, .scroll, .chips, .hero and .field are in agent.css, .bar-title in home.css */
+   .screen, .scroll, .chips, .hero and .field are in agent.css, .bar-title in home.css.
+   Buttons, cards, diagrams and the sheet are also used by card 3 (fiverr.css) */
 #music{--main:#1ed760;--accent:#6fe89a;--mark:#1ed760}
 #music input{caret-color:var(--accent)}
 #music{background:var(--back-soft);font:400 17px/1.5 var(--ui)}
 #music:has(#m-avatar:not([hidden])){background:var(--back)}
 #music :is(h2,h3,button,label,summary,.m-link){font-family:var(--ui)}
-#music button,.m-link{display:flex;align-items:center;justify-content:center;gap:10px}
+:is(#music,#fiverr) button,.m-link{display:flex;align-items:center;justify-content:center;gap:10px}
 #music a{color:var(--accent)}
-#music :is(input,a,summary):focus-visible{outline:2px solid var(--white);outline-offset:2px}
-#music h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:22px;font-weight:600;line-height:1.25}
-#music .bar-title h3{margin:0}
+:is(#music,#fiverr) :is(input,a,summary):focus-visible{outline:2px solid var(--white);outline-offset:2px}
+:is(#music,#fiverr) h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:22px;font-weight:600;line-height:1.25}
+:is(#music,#fiverr) .bar-title h3{margin:0}
 .m-soft{color:var(--soft);font-size:15px}
 #m-title{text-align:center}
-#music .m-icon{position:relative;flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--chip);color:var(--white)}
+:is(#music,#fiverr) .m-icon{position:relative;flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--chip);color:var(--white)}
 #music #m-copy{width:auto;padding:0 16px;border-radius:24px;font-size:15px;font-weight:600}#music #m-copy span{position:static;width:auto;height:auto;clip-path:none}
-#music .m-main{min-height:58px;margin-bottom:16px}
-#music .m-plain{width:100%;min-height:52px;margin-bottom:12px;border-radius:26px;background:var(--chip);color:var(--white);font-size:17px;font-weight:600;text-decoration:none}
+:is(#music,#fiverr) .m-main{min-height:58px;margin-bottom:16px}
+:is(#music,#fiverr) .m-plain{width:100%;min-height:52px;margin-bottom:12px;border-radius:26px;background:var(--chip);color:var(--white);font-size:17px;font-weight:600;text-decoration:none}
 #music button:disabled{opacity:.6}
-#music .m-red,.m-error-text{color:var(--red)}
+:is(#music,#fiverr) .m-red,.m-error-text{color:var(--red)}
 .m-error-text{min-height:0;margin:0 0 12px}.m-error-text:empty{display:none}
 .m-error{margin-bottom:14px;padding:14px 14px 4px;border:1px solid var(--red);border-radius:20px;color:var(--red);background:var(--card)}
 .m-card{margin:0 0 18px;padding:20px 18px 8px;border-radius:28px;background:var(--card)}
@@ -74,13 +75,13 @@
 #music .m-go{flex:none;position:relative;width:56px;min-height:56px;padding:0;border-radius:50%}.m-go span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* The sheet that asks before each change */
-#m-sheet{width:min(100%,560px);max-width:none;max-height:85%;margin:auto auto 0;padding:18px 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:32px 32px 0 0;background:var(--card);color:var(--white);overflow-y:auto;overscroll-behavior:contain}
-#m-sheet::backdrop{background:#09080ecc}
-#m-sheet p{margin:0 0 14px}
+:is(#m-sheet,#f-sheet){width:min(100%,560px);max-width:none;max-height:85%;margin:auto auto 0;padding:18px 16px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:32px 32px 0 0;background:var(--card);color:var(--white);overflow-y:auto;overscroll-behavior:contain}
+:is(#m-sheet,#f-sheet)::backdrop{background:#09080ecc}
+:is(#m-sheet,#f-sheet) p{margin:0 0 14px}
 #m-sheet form input{margin-bottom:14px}
 .m-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}
 .m-top h3{flex:1;min-width:0;overflow-wrap:anywhere}
 .m-two{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
-#music .m-two button{min-height:56px;margin:0 0 8px;font-size:18px}
+:is(#music,#fiverr) .m-two button{min-height:56px;margin:0 0 8px;font-size:18px}
 @media (max-width:360px){#m-title{font-size:21px}#music .m-tiles button{padding:12px;font-size:16px}#music .hero:has(.m-now) :is(small,h3,.m-by){margin-right:92px}.m-now .m-cover{width:80px;height:80px}.m-art{width:100px}}
 #music .m-open small{direction:ltr;text-align:left}

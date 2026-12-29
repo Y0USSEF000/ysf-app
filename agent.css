@@ -2,20 +2,20 @@
 /* Shared by all parts: chips to choose from, the colored squares of the rows, big light cards, and names only for screen readers */
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 .chips::-webkit-scrollbar{display:none}
-:is(#dash,#app,#music) .chips button{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:46px;padding:0 18px;border-radius:23px;background:var(--chip);color:var(--white);font:500 16px/1 var(--ui)}
-:is(#dash,#app,#music) .chips button[aria-pressed=true]{background:var(--lime);color:var(--ink);font-weight:700}
+:is(#dash,#app,#music,#fiverr) .chips button{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:46px;padding:0 18px;border-radius:23px;background:var(--chip);color:var(--white);font:500 16px/1 var(--ui)}
+:is(#dash,#app,#music,#fiverr) .chips button[aria-pressed=true]{background:var(--lime);color:var(--ink);font-weight:700}
 .big{margin:0 0 16px;font:600 34px/1.15 var(--ui);letter-spacing:-.02em;overflow-wrap:anywhere}
 .i.thumb{width:56px;height:56px;padding:15px;border-radius:16px;color:var(--ink);stroke-width:1.8}
 .t-chat{background:linear-gradient(140deg,#e6c4f8,#b57be0)}.t-code{background:linear-gradient(140deg,#e6efa4,#b3c63f)}.t-freelance{background:linear-gradient(140deg,#fbcadd,#e27aa8)}
-.t-study{background:linear-gradient(140deg,#c5e2fb,#6fa9e2)}.t-ideas{background:linear-gradient(140deg,#ffe0c6,#f29a72)}.t-spotify{background:linear-gradient(140deg,#a5f3c0,#3fce77)}.t-ai{background:linear-gradient(140deg,#fff,#c9bfe0)}
+.t-study{background:linear-gradient(140deg,#c5e2fb,#6fa9e2)}.t-ideas{background:linear-gradient(140deg,#ffe0c6,#f29a72)}.t-spotify{background:linear-gradient(140deg,#a5f3c0,#3fce77)}.t-fiverr{background:linear-gradient(140deg,#b9f5d6,#34c98a)}.t-ai{background:linear-gradient(140deg,#fff,#c9bfe0)}
 .hero{display:flex;align-items:stretch;border-radius:30px;background:var(--lav);color:var(--ink);overflow:hidden}
 .hero>div{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 0 16px 20px}
 .hero :is(h2,h3){margin:0 0 6px;font:700 22px/1.2 var(--ui);color:var(--ink);overflow-wrap:anywhere}
 .hero p{margin:0 0 14px;color:#2b1838;font-size:15px;line-height:1.4}
 .acts{display:flex;align-items:center;gap:2px;margin-top:auto}
-:is(#dash,#music) .acts button{flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border-radius:50%;background:none;color:var(--ink)}
-:is(#dash,#music) .acts .go{width:58px;height:58px;margin-right:6px;background:var(--plum);color:var(--white)}
-:is(#app,#hub) .icon span,#music .m-icon span,.acts span,.m-more span,.m-hear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:is(#dash,#music,#fiverr) .acts :is(button,a){flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border-radius:50%;background:none;color:var(--ink)}
+:is(#dash,#music,#fiverr) .acts .go{width:58px;height:58px;margin-right:6px;background:var(--plum);color:var(--white)}
+:is(#app,#hub) .icon span,:is(#music,#fiverr) .m-icon span,.acts span,.m-more span,.m-hear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #app{background:var(--back-soft);font:400 17px/1.5 var(--ui)}
 #app h2,#app button,#app label,#app header{font-family:var(--ui)}
 .i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
