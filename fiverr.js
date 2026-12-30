@@ -114,14 +114,20 @@ function gig() {
   return el('section', { className: 'hero', id: 'f-hero' }, el('div', {}, el('small', { textContent: 'Your gig · ' + GIG.user }), el('h2', { textContent: GIG.title }), el('p', { textContent: GIG.prices }),
     el('div', { className: 'acts' }, link('Open gig', 'out', GIG.link, 'go'), button('Copy gig link', 'copy', share), link('Open profile', 'you', GIG.profile))));
 }
-// What Claude read on Fiverr, with its date. Never live, and only public facts
+// What Claude read on Fiverr, with its date. Never live. What was not seen is said so, never guessed
+const row = (name, value) => el('div', {}, el('span', { textContent: name }), el('b', { textContent: value }));
+const updated = () => { const d = window.fiverrData; return el('p', { className: 'm-soft f-when', textContent: `Updated ${date(d.at)}, ${clock(d.at)} via Claude, from ${d.from}. Not live. Ask Bossa: refresh Fiverr data.` }); };
+function messages() {
+  const m = window.fiverrData?.messages, on = m && m !== 'none', box = (id, name, value) => el('div', { id }, el('b', { textContent: value }), el('span', { textContent: name }));
+  return [title('Messages'), m === 'none' ? card(el('p', { textContent: 'Messages: not available from Fiverr MCP' }))
+    : el('div', { className: 'f-grid f-three' + (on && m.unread ? ' f-new' : ''), id: 'f-messages' }, box('f-unread', 'Unread', on ? show(m.unread) : '–'), box('f-total', 'Total', on ? show(m.total) : '–'), box('f-latest', 'Last message', on && m.last ? new Date(m.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–')),
+    on || m === 'none' ? updated() : el('p', { className: 'm-soft f-when', textContent: 'Connect Fiverr MCP in Claude, then ask Bossa to refresh.' })];
+}
 function facts() {
-  const d = window.fiverrData;
-  if (!d) return [title('From Fiverr'), card(el('p', {}, el('b', { textContent: 'No Fiverr data yet' })), soft('Connect Fiverr MCP in Claude, then ask Bossa to refresh.'))];
-  const line = (name, value) => el('div', {}, el('span', { textContent: name }), el('b', { textContent: value }));
-  return [title('From Fiverr'), el('div', { className: 'm-card f-lines', id: 'f-facts' }, d.name && line('Profile', d.name), d.level && line('Level', d.level),
-    d.rating != null && line('Rating', `${d.rating} of 5`), d.reviews != null && line('Reviews', show(d.reviews)), ...(d.gigs || []).map(g => line(g.title, g.price == null ? '–' : 'From ' + show(g.price, 'money'))), line('Unread messages', 'Check with Bossa')),
-    el('p', { className: 'm-soft f-when', textContent: `Fiverr data updated: ${date(d.at)}, ${clock(d.at)} via Claude. Not live. Ask Bossa: refresh Fiverr data.` })];
+  const d = window.fiverrData; if (!d) return [title('Your Fiverr profile'), card(soft('Connect Fiverr MCP in Claude, then ask Bossa to refresh.'))];
+  return [title('Your Fiverr profile'), el('div', { className: 'm-card f-lines', id: 'f-facts' }, row('Name', `${d.name} (${GIG.user})`), ...[['Work', d.job], ['Country', d.country], ['Languages', d.languages], ['Member since', d.since]].filter(r => r[1]).map(r => row(...r)),
+    row('Level', d.level || 'Not seen'), row('Rating', d.rating == null ? 'Not seen' : `${d.rating} of 5`), row('Reviews', d.reviews == null ? 'Not seen' : show(d.reviews))),
+    title(`Your gigs (${d.gigs.length})`), el('div', { className: 'm-card f-lines', id: 'f-gigs' }, ...d.gigs.map(g => row(g.title, 'From ' + show(g.price, 'money')))), updated()];
 }
 function mark() {
   const { days = {} } = read(), done = days[key()] || [];
@@ -276,8 +282,8 @@ const toolsRow = () => [title('Tools'), el('div', { className: 'rows' }, el('but
 const remind = () => !checkedToday() && el('button', { type: 'button', id: 'f-remind', onclick: () => open('inbox') }, icon('clock'), el('span', {}, el('b', { textContent: 'Check Fiverr today' }), lastChecked()), icon('go'));
 // id: [chip, title in two lines, parts]
 const VIEWS = {
-  all: ['All', 'Welcome', 'Youssef!', () => [lines(), tiles(), remind(), report(), ...goals(), ...facts(), gig(), ...inbox(true), ...daily(), ...toolsRow()]],
-  inbox: ['Inbox', 'Fiverr', 'Inbox', () => [...inbox(), alerts()]], goals: ['Goals', 'Fiverr', 'Goals', goals], orders: ['Orders', 'Fiverr', 'Orders', orders],
+  all: ['All', 'Welcome', 'Youssef!', () => [...messages(), lines(), tiles(), remind(), report(), ...goals(), gig(), ...facts(), ...inbox(true), ...daily(), ...toolsRow()]],
+  inbox: ['Inbox', 'Fiverr', 'Inbox', () => [...messages(), ...inbox(), alerts()]], goals: ['Goals', 'Fiverr', 'Goals', goals], orders: ['Orders', 'Fiverr', 'Orders', orders],
   stats: ['Statistics', 'Fiverr', 'Statistics', () => [report(), ...stats(), ...history(), ...facts()]], tools: ['Tools', 'Fiverr', 'Tools', () => [writer(), ...templates(), ...offer()]] };
 let view = 'all', drawn = '';
 function draw() {
@@ -293,6 +299,8 @@ function open(next) {
   const chips = $('f-views'), b = chips.querySelector('[aria-pressed=true]'); chips.scrollLeft = b.offsetLeft - (chips.clientWidth - b.offsetWidth) / 2;
 }
 $('f-views').append(...Object.entries(VIEWS).map(([id, [name]]) => el('button', { type: 'button', value: id, textContent: name, onclick: () => open(id) })));
+// His Fiverr picture comes from Fiverr's own server. Without internet the glasses stay alone
+{ const photo = $('f-photo'), from = window.fiverrData?.photo; photo.onload = () => { photo.hidden = false; }; photo.onerror = () => { photo.hidden = true; }; if (from) photo.src = from; }
 $('f-avatar').append(window.glasses('mark', 42, 520, .8, false));
 window.openFiverr = ({ view: next = 'all' } = {}) => open(next);
 // The app can stay open until the next day: then the list and the reminder start again
