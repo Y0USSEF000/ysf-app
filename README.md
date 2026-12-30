@@ -17,3 +17,7 @@ The agent uses the Gemini or Claude API with a key that is typed in the app and 
 - Search: the Search button asks for one searched answer (`search: true` on the message). Gemini uses its `google_search` tool, which needs a key with billing; Claude uses `web_search`. The costs shown in the app are in `askSearch` in `agent.js`.
 - Fiverr Manager: `fiverr.js`, `fiverr.css`. It never connects to Fiverr (no login, no scraping, no password): it opens Fiverr pages and keeps numbers that he types, under `ysf.fiverr`, never in share or export. Use only addresses that were checked: `fiverr.com/analytics` is somebody's profile. The reminder on Home comes from `fiverrNow()`. `fiverr-data.js` holds public facts (name, level, gigs, rating) that Claude reads with the official Fiverr connector; it is public, so never messages, buyers, unread counts or earnings.
 - Spotify Manager: `spotify.js`, `spotify.css` (Spotify's green for its buttons and diagrams; covers are never cropped or covered, as Spotify asks). Login with OAuth PKCE and the owner's own Client ID, typed in the app; there is no client secret. The redirect URI is the address of the app, with the last `/`. Everything is saved under `ysf.spotify`. Personal apps get no genres, plan or followers since 2026.
+
+## When a new version does not appear
+
+A push to `main` is published by the GitHub run "pages build and deployment". If that run stays "queued" for more than 10 minutes, cancel it and push again: a new push makes a new run. The version at the bottom of Settings in the app shows what the phone has.
