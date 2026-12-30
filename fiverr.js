@@ -1,9 +1,10 @@
 'use strict';
-// Card 3: Fiverr Manager. It never talks to Fiverr: it has buttons that open Fiverr, and numbers that he types himself.
+// Card 3: Fiverr Manager. It never talks to Fiverr: it has buttons that open Fiverr, numbers that he types himself,
+// and the public facts in fiverr-data.js, which Claude fills in when he asks.
 // Never add a Fiverr password field or claim live data here.
 {
 const $ = id => document.getElementById(id);
-const KEY = 'ysf.fiverr';   // { checked, days, orders, stats, shots, offer, language } on this phone only; agent.js erases it with "Delete all data"
+const KEY = 'ysf.fiverr';   // { checked, days, orders, stats, shots, goals, offer, language } on this phone only; agent.js erases it with "Delete all data"
 // Public facts of his profile
 const GIG = { user: '@youssef_dahi', title: 'I will build a fast mobile friendly website for your small business', prices: 'Basic $50 · Standard $100 · Premium $250',
   link: 'https://www.fiverr.com/youssef_dahi/build-a-fast-mobile-friendly-website-for-your-small-business', profile: 'https://www.fiverr.com/youssef_dahi' };
@@ -12,7 +13,7 @@ const GIG = { user: '@youssef_dahi', title: 'I will build a fast mobile friendly
 const INBOX = 'https://www.fiverr.com/inbox', FIVERR = 'https://www.fiverr.com/';
 
 // The numbers he can type. kind: whole, money, percent, stars or text
-const ORDERS = [['active', 'Active orders', 'whole'], ['completed', 'Completed orders', 'whole'], ['month', 'Earnings this month', 'money'], ['pending', 'Pending clearance', 'money']];
+const ORDERS = [['month', 'Earnings this month', 'money'], ['recent', 'Recent income', 'money'], ['pending', 'Pending clearance', 'money'], ['active', 'Active orders', 'whole'], ['completed', 'Completed orders', 'whole']];
 const STATS = [['impressions', 'Impressions', 'whole'], ['clicks', 'Clicks', 'whole'], ['orders', 'Orders', 'whole'], ['conversion', 'Conversion', 'percent'], ['rating', 'Rating', 'stars'],
   ['reviews', 'Reviews', 'whole'], ['rate', 'Response rate', 'percent'], ['time', 'Response time', 'text', '1 hour'], ['level', 'Level', 'text', 'Level 1']];
 const SHOT = [['impressions', 'Impressions', 'whole'], ['clicks', 'Clicks', 'whole'], ['orders', 'Orders', 'whole'], ['month', 'Earnings this month', 'money']];   // what a snapshot keeps
@@ -89,7 +90,7 @@ function wrong(value, kind) {
 // ---- the sheet for typing and for questions ----
 const sheet = $('f-sheet');
 const close = () => { if (sheet.open) sheet.close(); };
-function pop(name, ...kids) { sheet.replaceChildren(el('div', { className: 'm-top' }, el('h3', { textContent: name }), button('Close', 'close', close, 'm-icon')), ...kids); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function pop(name, ...kids) { sheet.replaceChildren(el('div', { className: 'm-top' }, el('h3', { textContent: name }), button('Close', 'close', close, 'm-icon')), ...kids.filter(Boolean)); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
 sheet.onclick = e => { if (e.target === sheet) close(); };
 function edit(name, part, fields, about) {
   const now = read()[part] || {}, note = el('p', { className: 'm-error-text', role: 'alert' });
@@ -109,17 +110,26 @@ function edit(name, part, fields, about) {
 }
 
 // ---- the parts ----
-function hero() {
-  return el('section', { className: 'hero', id: 'f-hero' }, el('div', {}, el('small', { textContent: 'Fiverr · ' + GIG.user }), el('h2', { textContent: GIG.title }), el('p', { textContent: GIG.prices }),
-    el('div', { className: 'acts' }, link('Open gig', 'out', GIG.link, 'go'), button('Copy gig link', 'copy', share), link('Open profile', 'you', GIG.profile))), el('span', { className: 'm-art' }, icon('freelance')));
+function gig() {
+  return el('section', { className: 'hero', id: 'f-hero' }, el('div', {}, el('small', { textContent: 'Your gig · ' + GIG.user }), el('h2', { textContent: GIG.title }), el('p', { textContent: GIG.prices }),
+    el('div', { className: 'acts' }, link('Open gig', 'out', GIG.link, 'go'), button('Copy gig link', 'copy', share), link('Open profile', 'you', GIG.profile))));
+}
+// What Claude read on Fiverr, with its date. Never live, and only public facts
+function facts() {
+  const d = window.fiverrData;
+  if (!d) return [title('From Fiverr'), card(el('p', {}, el('b', { textContent: 'No Fiverr data yet' })), soft('Connect Fiverr MCP in Claude, then ask Bossa to refresh.'))];
+  const line = (name, value) => el('div', {}, el('span', { textContent: name }), el('b', { textContent: value }));
+  return [title('From Fiverr'), el('div', { className: 'm-card f-lines', id: 'f-facts' }, d.name && line('Profile', d.name), d.level && line('Level', d.level),
+    d.rating != null && line('Rating', `${d.rating} of 5`), d.reviews != null && line('Reviews', show(d.reviews)), ...(d.gigs || []).map(g => line(g.title, g.price == null ? '–' : 'From ' + show(g.price, 'money'))), line('Unread messages', 'Check with Bossa')),
+    el('p', { className: 'm-soft f-when', textContent: `Fiverr data updated: ${date(d.at)}, ${clock(d.at)} via Claude. Not live. Ask Bossa: refresh Fiverr data.` })];
 }
 function mark() {
   const { days = {} } = read(), done = days[key()] || [];
   if (keep({ checked: Date.now(), days: { ...days, [key()]: [...new Set([...done, 'inbox'])] } })) { draw(); tell('Marked as checked today.'); }
 }
-function inbox() {
+function inbox(all) {
   const today = checkedToday();
-  return [title('Inbox'), card(!today && el('p', { className: 'f-due' }, icon('clock'), el('b', { textContent: "You didn't check Fiverr today" })),
+  return [title('Inbox'), card(!today && !all && el('p', { className: 'f-due' }, icon('clock'), el('b', { textContent: "You didn't check Fiverr today" })),
     el('p', { textContent: 'yssf cannot check Fiverr alone. Press Inbox to see new messages.' }),
     link('Inbox', 'chat', INBOX, 'm-main'), link('Notifications', 'bell', FIVERR, 'm-plain'), soft('This opens the first page of Fiverr. In the Fiverr app, press the bell.'),
     button(today ? 'Checked today' : 'Mark checked today', 'check', mark, 'm-plain' + (today ? ' f-done' : '')), el('p', { className: 'm-soft', id: 'f-last', textContent: lastChecked() }))];
@@ -149,12 +159,72 @@ function numbers(name, part, fields, about, ...more) {
       : card(soft('No numbers yet. yssf cannot read them from Fiverr, so you type them.'), button('Add your numbers', 'edit', change, 'm-main')),
     saved && el('p', { className: 'm-soft f-when', textContent: 'Your own numbers. Last updated: ' + date(saved.at) }), ...more];
 }
-const orders = () => numbers('Orders and money', 'orders', ORDERS, 'Copy these from Fiverr. Leave empty what you don\'t know.',
-  link('Open Fiverr', 'out', FIVERR, 'm-plain'), soft('In the Fiverr app: Manage orders for your orders, and Account > Selling > Earnings for your money.'));
+const editOrders = () => edit('Orders and money', 'orders', ORDERS, 'Copy these from Fiverr. Leave empty what you don\'t know.');
+const editStats = () => edit('Statistics', 'stats', STATS, WHERE);
+function balance() {   // the black card at the top: the money he typed
+  const { orders } = read(), has = orders?.month != null;
+  return el('section', {}, el('span', { textContent: 'Earnings this month' }), has ? el('b', { textContent: show(orders.month, 'money') }) : el('button', { type: 'button', onclick: editOrders }, icon('add'), el('span', { textContent: 'Add earnings' })),
+    has && el('small', { textContent: 'Typed by you, ' + date(orders.at) }));
+}
+const lines = () => el('div', { className: 'm-card f-lines', id: 'f-orders' }, ...ORDERS.slice(1).map(([id, name, kind]) => el('div', {}, el('span', { textContent: name }), el('b', { textContent: show(read().orders?.[id], kind) }))));
+const orders = () => [lines(), soft(read().orders ? 'You typed these numbers. They are not from Fiverr.' : 'No numbers yet. yssf cannot read them from Fiverr, so you type them.'), button(read().orders ? 'Edit' : 'Add your numbers', 'edit', editOrders, 'm-main'),
+  link('Open Fiverr', 'out', FIVERR, 'm-plain'), soft('In the Fiverr app: Manage orders for your orders, and Account > Selling > Earnings for your money.')];
+function addNumber() {
+  pop('Add numbers', button('Orders and money', 'edit', editOrders, 'm-plain'), button('Statistics', 'chart', editStats, 'm-plain'));
+}
+function tiles() {
+  const inside = (small, name, look) => [icon(look), el('small', { textContent: small }), el('b', { textContent: name })];
+  return el('div', { id: 'f-tiles' }, el('button', { type: 'button', onclick: addNumber }, ...inside('Add', 'Numbers', 'add')), el('button', { type: 'button', onclick: () => canSnap() ? snap() : addNumber() }, ...inside('Save', 'Snapshot', 'chart')),
+    el('a', { href: INBOX, target: '_blank', rel: 'noopener noreferrer' }, ...inside('Open', 'Inbox', 'chat')));
+}
 const WHERE = 'Where to find them: on a computer, My Business > Gigs, then press your gig (last 30 days). In the Fiverr app, My Gigs on Home (last 7 days). Always use the same one.';
+// Real percentages only: each bar is a share of 100, from the numbers he typed
+function report() {
+  const { stats: s = {} } = read(), share = (a, b) => a != null && b && a <= b ? a / b * 100 : null, brief = n => n == null ? '–' : (n && n < 10 ? Math.round(n * 10) / 10 : Math.round(n)) + '%';
+  const bars = [['Clicks', share(s.clicks, s.impressions), `${show(s.clicks)} clicks from ${show(s.impressions)} impressions`], ['Orders', s.conversion ?? null, 'Conversion that you typed'],
+    ['Replies', s.rate ?? null, 'Response rate that you typed'], ['Rating', share(s.rating, 5), `${show(s.rating)} of 5 stars`]], some = bars.some(b => b[1] != null);
+  return card(el('h3', { textContent: 'Gig report' }), el('div', { id: 'f-report', role: 'img', ariaLabel: 'Gig report. ' + bars.map(([name, n]) => `${name}: ${n == null ? 'no number' : brief(n)}`).join(', ') },
+    ...bars.map(([name, n]) => { const bar = el('i'); bar.style.height = n ? Math.max(n, 2) + '%' : 0; return el('div', {}, el('div', {}, el('b', { textContent: brief(n) }), bar), el('small', { textContent: name })); })),
+    ...(some ? [el('ul', { id: 'f-legend' }, ...bars.filter(b => b[1] != null).map(([name, , text]) => el('li', { className: 'f-' + name.toLowerCase() }, `${name}: ${text}`))), soft('From your own numbers, ' + date(s.at) + '.')]
+      : [soft('No numbers yet. Add your statistics to fill the bars.'), button('Add statistics', 'edit', editStats, 'm-plain')]));
+}
 const stats = () => numbers('Statistics', 'stats', STATS, WHERE);
 
+// ---- goals: he makes them and updates them himself ----
+const day = text => { const [y, m, d] = text.split('-'); return new Date(y, m - 1, d); };
+function goals() {
+  const { goals: list = [] } = read();
+  return [el('button', { type: 'button', id: 'f-new', onclick: () => goal() }, icon('add'), el('small', { textContent: 'Add' }), el('b', { textContent: 'New goal' })), title('Your goals'),
+    ...(list.length ? list.map(g => {
+      const n = Math.min(100, Math.floor(g.saved / g.target * 100)), kind = g.kind, bar = el('i'), at = el('b', { textContent: n + '%' }), late = g.deadline && n < 100 && g.deadline < key();
+      bar.style.width = n + '%'; at.style.left = Math.min(Math.max(n, 16), 80) + '%';
+      return el('section', { className: 'm-card f-goal' }, el('div', { className: 'bar-title' }, el('h3', { textContent: g.name }), el('button', { type: 'button', textContent: 'Edit', ariaLabel: 'Edit goal: ' + g.name, onclick: () => goal(g) })),
+        el('p', { className: 'm-soft', textContent: n === 100 ? 'Goal reached! 🎉' : late ? 'The deadline has passed' : 'Progress' }), el('div', { className: 'f-scale' }, el('span', { textContent: n < 12 ? '' : '0%' }), at, el('span', { textContent: n > 80 ? '' : '100%' })), el('div', { className: 'f-track' }, bar),
+        el('dl', {}, ...[['Target', show(g.target, kind)], [kind === 'money' ? 'Saved' : 'Done', show(g.saved, kind)], ['Deadline', g.deadline ? day(g.deadline).toLocaleDateString('en-GB') : '–']].map(([name, value]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: value })))));
+    }) : [card(soft('No goals yet. For example: first order, or $200 this month.'))])];
+}
+function goal(old) {
+  const name = el('input', { id: 'g-name', maxLength: 40, autocomplete: 'off', placeholder: 'For example: First order', value: old?.name || '' }), deadline = el('input', { id: 'g-deadline', type: 'date', value: old?.deadline || '' }),
+    kind = el('select', { id: 'g-kind' }, el('option', { value: 'money', textContent: 'Money ($)' }), el('option', { value: 'whole', textContent: 'A number (orders, reviews...)' })),
+    amount = (id, value) => el('input', { id, inputMode: 'decimal', maxLength: 15, autocomplete: 'off', value: value ?? '' }), target = amount('g-target', old?.target), saved = amount('g-saved', old?.saved),
+    note = el('p', { className: 'm-error-text', role: 'alert' }), field = (text, input) => el('div', { className: 'field' }, el('label', { htmlFor: input.id, textContent: text }), input);
+  kind.value = old?.kind || 'money';
+  const store = change => { if (!keep({ goals: change(read().goals || []) })) { note.textContent = 'This phone has no space left, so this was not saved.'; return false; } close(); draw(); return true; };
+  const form = el('form', { onsubmit: e => {
+    e.preventDefault(); const stop = (text, input) => { note.textContent = text; input.focus(); }, to = number(target.value), now = number(saved.value) ?? 0;
+    if (!name.value.trim()) return stop('Write a name for your goal.', name);
+    if (!to) return stop(Number.isNaN(to) ? 'Target: write only a number.' : 'Target: write a number bigger than 0.', target);
+    for (const [text, n, input] of [['Target', to, target], ['So far', now, saved]]) { const trouble = wrong(n, kind.value); if (trouble) return stop(`${text}: ${trouble}.`, input); }
+    const next = { id: old?.id || Math.max(0, ...(read().goals || []).map(g => g.id)) + 1, name: name.value.trim(), kind: kind.value, target: to, saved: now, deadline: deadline.value };
+    if (store(list => old ? list.map(g => g.id === old.id ? next : g) : [...list, next])) tell('Goal saved on this phone.');
+  } }, field('Goal', name), field('Type', kind), field('Target', target), field('So far', saved), field('Deadline (you can leave it empty)', deadline), note, button('Save goal', 'check', null, 'm-main'));
+  form.lastChild.type = 'submit';
+  pop(old ? 'Edit goal' : 'New goal', form, old && button('Delete goal', 'delete', () => pop('Delete this goal?', el('p', { textContent: `"${old.name}" will be deleted from this phone. You can't get it back.` }), note, el('div', { className: 'm-two' }, button('No', 'close', close, 'm-plain'),
+    button('Yes, delete', 'delete', () => { if (store(list => list.filter(g => g.id !== old.id))) tell('Goal deleted.'); }, 'm-plain m-red'))), 'm-plain m-red'));
+}
+
 // ---- snapshots: his numbers on one day, to see how they change ----
+const canSnap = () => { const { stats, orders } = read(); return SHOT.some(([id]) => (id === 'month' ? orders : stats)?.[id] != null); };
 function snap() {
   const { stats = {}, orders = {}, shots = [] } = read(), now = { at: Date.now() };
   for (const [id] of SHOT) { const v = (id === 'month' ? orders : stats)[id]; if (v != null) now[id] = v; }
@@ -173,13 +243,13 @@ function columns(rows, name) {   // rows: [day, value, what is written]
   return box;
 }
 function history() {
-  const { shots = [], stats, orders } = read(), most = innerWidth < 360 ? 5 : 6, short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+  const { shots = [] } = read(), most = innerWidth < 360 ? 5 : 6, short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
   const charts = SHOT.map(([id, name, kind]) => {
     const last = shots.filter(s => s[id] != null).slice(-most); if (!last.length) return '';
-    return card(el('h3', { textContent: name }), soft(last.length === 1 ? 'One snapshot. Save another one on a different day to compare.' : `Your last ${last.length} snapshots.`),
+    return el('section', { className: 'm-card f-c-' + id }, el('h3', { textContent: name }), soft(last.length === 1 ? 'One snapshot. Save another one on a different day to compare.' : `Your last ${last.length} snapshots.`),
       columns(last.map(s => { const d = new Date(s.at); return [`${d.getDate()}/${d.getMonth() + 1}`, s[id], show(s[id], kind), (kind === 'money' ? '$' : '') + short.format(s[id])]; }), name));
   });
-  const can = SHOT.some(([id]) => (id === 'month' ? orders : stats)?.[id] != null);
+  const can = canSnap();
   return [title('Snapshots'), card(soft(can ? 'A snapshot keeps the impressions, clicks, orders and earnings that you typed, with the date of today. Update your numbers first. One for each day.' : 'Add your impressions, clicks, orders or earnings first. Then you can save a snapshot and see diagrams here.'),
     can && button('Save snapshot', 'add', snap, 'm-main')), ...charts.filter(Boolean),
     ...(shots.length ? [title('Saved snapshots'), el('div', { className: 'rows', id: 'f-shots' }, ...shots.toReversed().map(s => el('div', {}, el('span', {}, el('b', { textContent: date(s.at) }), SHOT.filter(([id]) => s[id] != null).map(([id, name, kind]) => `${name} ${show(s[id], kind)}`).join('\u00a0· ')),
@@ -203,20 +273,27 @@ function offer() {
 const toolsRow = () => [title('Tools'), el('div', { className: 'rows' }, el('button', { type: 'button', onclick: () => open('tools') }, icon('copy', 'thumb t-chat'), el('span', {}, el('b', { textContent: 'Reply templates' }), 'English and French'), icon('go')),
   el('button', { type: 'button', onclick: ask }, icon('chat', 'thumb t-freelance'), el('span', {}, el('b', { textContent: 'Ask yssf to write a reply' }), 'Freelance mode'), icon('go')))];
 
-const VIEWS = { all: ['All', () => [hero(), ...inbox(), ...daily(), ...orders(), ...stats(), ...toolsRow()]], inbox: ['Inbox', () => [...inbox(), alerts()]], orders: ['Orders', orders],
-  stats: ['Statistics', () => [...stats(), ...history()]], tools: ['Tools', () => [writer(), ...templates(), ...offer()]] };
+const remind = () => !checkedToday() && el('button', { type: 'button', id: 'f-remind', onclick: () => open('inbox') }, icon('clock'), el('span', {}, el('b', { textContent: 'Check Fiverr today' }), lastChecked()), icon('go'));
+// id: [chip, title in two lines, parts]
+const VIEWS = {
+  all: ['All', 'Welcome', 'Youssef!', () => [lines(), tiles(), remind(), report(), ...goals(), ...facts(), gig(), ...inbox(true), ...daily(), ...toolsRow()]],
+  inbox: ['Inbox', 'Fiverr', 'Inbox', () => [...inbox(), alerts()]], goals: ['Goals', 'Fiverr', 'Goals', goals], orders: ['Orders', 'Fiverr', 'Orders', orders],
+  stats: ['Statistics', 'Fiverr', 'Statistics', () => [report(), ...stats(), ...history(), ...facts()]], tools: ['Tools', 'Fiverr', 'Tools', () => [writer(), ...templates(), ...offer()]] };
 let view = 'all', drawn = '';
 function draw() {
   drawn = key();
   for (const b of $('f-views').children) b.ariaPressed = String(b.value === view);
-  $('f-body').replaceChildren(...VIEWS[view][1]().filter(Boolean));
+  const [, small, name, parts] = VIEWS[view];
+  $('f-title').replaceChildren(small + ' ', el('b', { textContent: name }));
+  $('f-balance').replaceChildren(...(view === 'all' || view === 'orders' ? [balance()] : []));
+  $('f-body').replaceChildren(...parts().filter(Boolean));
 }
 function open(next) {
   view = next; draw(); $('f-scroll').scrollTop = 0; $('f-note').textContent = '';
   const chips = $('f-views'), b = chips.querySelector('[aria-pressed=true]'); chips.scrollLeft = b.offsetLeft - (chips.clientWidth - b.offsetWidth) / 2;
 }
 $('f-views').append(...Object.entries(VIEWS).map(([id, [name]]) => el('button', { type: 'button', value: id, textContent: name, onclick: () => open(id) })));
-$('f-avatar').append(window.glasses('mark', 46, 520, .8, false));
+$('f-avatar').append(window.glasses('mark', 42, 520, .8, false));
 window.openFiverr = ({ view: next = 'all' } = {}) => open(next);
 // The app can stay open until the next day: then the list and the reminder start again
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('fiverr').hidden && !sheet.open && drawn !== key()) draw(); });

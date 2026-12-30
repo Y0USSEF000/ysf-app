@@ -1,6 +1,6 @@
 // Network first, and always checked with the server, so updates show at once; the saved copy is used offline.
-const CACHE = 'ysf-app-v28';
-const FILES = ['./', 'agent.css', 'images.js', 'agent.js', 'hub.css', 'hub.js', 'home.css', 'home.js', 'spotify.css', 'spotify.js', 'fiverr.css', 'fiverr.js', 'opening.js', 'manifest.webmanifest', 'icons/yssf-180.png', 'icons/yssf-192.png',
+const CACHE = 'ysf-app-v29';
+const FILES = ['./', 'agent.css', 'images.js', 'agent.js', 'hub.css', 'hub.js', 'home.css', 'home.js', 'spotify.css', 'spotify.js', 'fiverr.css', 'fiverr-data.js', 'fiverr.js', 'opening.js', 'manifest.webmanifest', 'icons/yssf-180.png', 'icons/yssf-192.png',
   'fonts/plus-jakarta-sans-latin.woff2', 'fonts/reem-kufi-latin-500-normal.woff2', 'fonts/reem-kufi-latin-700-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

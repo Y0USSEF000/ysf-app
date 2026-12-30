@@ -1,16 +1,67 @@
-/* Card 3: Fiverr Manager. Most pieces are shared: agent.css (chips, big card, fields), home.css (rows), spotify.css (buttons, cards, diagrams, sheet) */
-#fiverr{--accent:#5fe0a5;--mark:#1dbf73;background:var(--back);font:400 17px/1.5 var(--ui)}
+/* Card 3: Fiverr Manager. Its own look, from the picture ysf sent on 2026-12-30: grey black, one light yellow, green and blue area, pastel bars.
+   The colors are only changed inside #fiverr. Shared pieces: agent.css (chips, fields), home.css (rows), spotify.css (buttons, cards, diagrams, sheet) */
+#fiverr{--black:#121212;--card:#1d1d1d;--chip:#2b2b2b;--line:#3a3a3a;--edge:#808080;--soft:#bdbdbd;--ink:#161616;--pink:#efcfe3;--mint:#cfe0cd;--yellow:#ecec9f;--blue:#ccd2ef;
+  --lime:var(--yellow);--lav:var(--blue);--main:var(--yellow);--accent:var(--yellow);--mark:var(--mint);
+  --light:radial-gradient(70% 60% at 88% 8%,#efefa0,transparent),radial-gradient(75% 60% at 5% 25%,#cbdccb,transparent),linear-gradient(#d5dfd2,#ced4ee);
+  padding-top:env(safe-area-inset-top);background:var(--black);font:400 17px/1.5 var(--ui)}   /* the clock of the iPhone is white, so the light area starts under it */
+#f-scroll{height:100%;max-width:720px;margin:auto;padding:0 max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left));mask-image:linear-gradient(#000 calc(100% - 24px),#0000)}
 #fiverr .m-main{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:29px;background:var(--main);color:var(--ink);font:700 18px/1 var(--ui);text-decoration:none}
 #fiverr .m-plain{display:flex;align-items:center;justify-content:center;gap:10px}
 #fiverr .m-icon{display:grid;place-items:center}
-#f-note{margin:0;padding:8px 16px;text-align:center;font-weight:700}#f-note:empty{display:none}
-#fiverr .chips{margin:0 -16px 20px;padding:0 16px}
-#f-hero{margin-bottom:24px}#f-hero small{margin-bottom:8px}#f-hero h2{font-size:19px}#f-hero .m-art{background:radial-gradient(circle at 45% 35%,#1c7a50,#07301e 75%);color:#8df0bf}
+#f-note{position:absolute;z-index:2;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:12px 20px;border-radius:24px;background:var(--white);color:var(--ink);text-align:center;font-weight:700;line-height:1.3;box-shadow:0 8px 24px #000a}
+#f-note:empty{display:none}
+
+/* The light area: menu, name, chips and the money */
+#f-top{margin:0 -16px 18px;padding:16px;border-radius:28px 28px 36px 36px;background:var(--light);color:var(--ink)}
+.f-pills{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#fiverr .f-pills :is(button,a){flex:none;display:grid;place-items:center;width:72px;height:46px;min-height:0;padding:0;border-radius:23px;background:#1b1b1b;color:var(--white)}
+#f-title{margin:0;min-width:0;font:300 32px/1.2 var(--ui);letter-spacing:-.01em}#f-title b{display:block;font-weight:800}
+#fiverr #f-views{margin:4px -16px 0;padding:0 16px}
+#fiverr #f-views button{background:#ffffff8c;color:var(--ink)}#fiverr #f-views button[aria-pressed=true]{background:#1b1b1b;color:var(--white)}
+#f-balance section{display:flex;flex-direction:column;margin-top:16px;padding:18px 20px;border-radius:26px;background:#1b1b1b;color:var(--white)}
+#f-balance section>span{color:#d6d6d6}#f-balance section>b{align-self:flex-end;font:500 36px/1.25 var(--ui);overflow-wrap:anywhere}#f-balance small{align-self:flex-end;color:var(--soft);font-size:14px}
+#f-balance button{align-self:flex-end;display:flex;align-items:center;gap:10px;width:auto;min-height:48px;padding:0;background:none;color:var(--yellow);font:600 24px/1.2 var(--ui)}
+
+/* Rows with a number at the end */
+.m-card.f-lines{padding:6px 20px}
+.f-lines div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:46px;padding:8px 0}.f-lines div+div{border-top:1px solid var(--line)}
+.f-lines span{min-width:0;color:#d6d6d6;font-size:16px;line-height:1.35;overflow-wrap:anywhere}.f-lines b{flex:none;max-width:60%;font-weight:600;text-align:end;overflow-wrap:anywhere}
+
+/* Three actions */
+#f-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+#fiverr #f-tiles>*{display:flex;flex-direction:column;gap:2px;align-items:flex-start;min-width:0;min-height:112px;padding:14px;border-radius:26px;background:var(--card);color:var(--white);font:400 14px/1.3 var(--ui);text-align:start;text-decoration:none}
+#f-tiles .i{width:26px;height:26px;margin:0 0 auto auto}#f-tiles small{font-size:14px}#f-tiles b{font-size:17px;font-weight:600}
+#fiverr #f-tiles>:nth-child(2){color:var(--yellow)}#f-tiles>:nth-child(3) .i{color:var(--blue)}
+#fiverr #f-remind{display:flex;align-items:center;gap:12px;min-height:64px;margin-bottom:18px;padding:10px 18px;border-radius:26px;background:var(--card);color:var(--white);text-align:start}
+#f-remind .i:first-child{color:var(--yellow)}#f-remind span{flex:1;min-width:0;color:var(--soft);font:400 15px/1.35 var(--ui)}#f-remind b{display:block;color:var(--white);font-size:16px;font-weight:600}
+
+/* The report: each grey column is 100% */
+#f-report{display:flex;gap:8px;margin:14px 0}
+#f-report>div{flex:1;min-width:0;text-align:center}
+#f-report>div>div{position:relative;display:flex;align-items:flex-end;height:150px;border-radius:18px 18px 4px 4px;background:var(--chip);overflow:hidden}
+#f-report b{position:absolute;z-index:1;top:10px;left:50%;transform:translateX(-50%);padding:2px 8px;border-radius:12px;background:#1d1d1d;font:600 15px/1.35 var(--ui)}
+#f-report i{width:100%;border-radius:18px 18px 0 0}#f-report small{display:block;margin-top:6px;color:#d6d6d6;font-size:14px}
+#f-report>:nth-child(1) i,.f-clicks::before{background:var(--pink)}#f-report>:nth-child(2) i,.f-orders::before{background:var(--mint)}#f-report>:nth-child(3) i,.f-replies::before{background:var(--yellow)}#f-report>:nth-child(4) i,.f-rating::before{background:var(--blue)}
+#f-legend{list-style:none;margin:0 0 12px;padding:0;font-size:15px;line-height:1.4}#f-legend li{display:flex;gap:10px;margin-bottom:6px;color:#d6d6d6}
+#f-legend li::before{content:"";flex:none;width:13px;height:13px;margin-top:4px;border-radius:4px}
+.f-c-impressions{--mark:var(--blue)}.f-c-clicks{--mark:var(--pink)}.f-c-orders{--mark:var(--mint)}.f-c-month{--mark:var(--yellow)}
+
+/* Goals */
+#fiverr #f-new{display:flex;flex-direction:column;align-items:flex-start;min-height:108px;margin-bottom:22px;padding:16px 20px;border-radius:28px;background:var(--light);color:var(--ink);font:400 15px/1.3 var(--ui)}
+#f-new .i{width:28px;height:28px;margin:0 0 auto auto}#f-new b{font-size:22px;font-weight:600}#f-new small{font-size:15px}
+.f-goal .bar-title{gap:12px;padding-bottom:4px;border-bottom:1px solid var(--line);margin-bottom:12px}#fiverr .f-goal h3{min-width:0;margin:0;font-size:18px;overflow-wrap:anywhere}
+.f-goal>p{margin:0 0 6px!important}
+.f-scale{position:relative;display:flex;justify-content:space-between;min-height:22px;color:var(--soft);font-size:14px}.f-scale b{position:absolute;transform:translateX(-50%);color:var(--white)}
+.f-track{height:20px;margin:4px 0 16px;border-radius:10px;background:#0d0d0d;overflow:hidden}.f-track i{display:block;height:100%;background:linear-gradient(90deg,#ecec9f,#cfe0cd,#ccd2ef)}
+.f-goal dl{display:flex;gap:12px;margin:0 0 12px}.f-goal dl div{flex:1;min-width:0}.f-goal dt{color:var(--soft);font-size:14px}.f-goal dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+
+/* The gig */
+#f-hero{margin-bottom:24px;background:var(--light)}#f-hero>div{padding-right:20px}#f-hero small{margin-bottom:8px}#f-hero h2{font-size:19px}#f-hero p{color:#2c2c2c}#fiverr .acts .go{background:#1b1b1b}
 .f-due{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--lime)}
 .m-card>p{margin:0 0 14px}
 #fiverr .f-done{color:var(--lime)}
-.f-when{margin:0 0 14px}
-/* His numbers */
+.f-when{margin:0 0 18px}
+/* His statistics */
 .f-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .f-grid div{min-width:0;padding:16px;border-radius:24px;background:var(--card)}
 .f-grid div:last-child:nth-child(odd){grid-column:1/-1}
@@ -22,5 +73,6 @@
 .f-tick[aria-pressed=true] .i{border-color:var(--lime);background:var(--lime);color:var(--ink)}
 .f-tick[aria-pressed=true] span{color:var(--soft)}
 .f-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;-webkit-user-select:text;user-select:text}
+#fiverr #f-language{margin-bottom:14px}
 #f-shots{margin-bottom:0}#f-shots b{white-space:normal}
-@media (max-width:360px){#f-hero h2{font-size:18px}.f-grid div{padding:14px}.f-grid b{font-size:21px}}
+@media (max-width:360px){#f-hero h2{font-size:18px}.f-grid div{padding:14px}.f-grid b{font-size:21px}#fiverr #f-tiles>*{padding:12px 10px}#f-tiles{gap:8px}#f-tiles b{font-size:15px}.f-goal dl{gap:8px}.f-goal dd{font-size:15px}}

@@ -22,7 +22,7 @@
 #dash{display:flex;flex-direction:column}
 #dash>div{width:100%;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left))}
 #dash header{position:relative;z-index:1;width:100%;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 4px}
-:is(#avatar,#f-avatar){flex:none;display:grid;place-items:center;width:58px;min-height:58px;margin-right:auto;padding:0;border-radius:50%;background:radial-gradient(circle at 35% 25%,#5b2a78,#1a0c26)}
+#avatar{flex:none;display:grid;place-items:center;width:58px;min-height:58px;margin-right:auto;padding:0;border-radius:50%;background:radial-gradient(circle at 35% 25%,#5b2a78,#1a0c26)}
 .round{flex:none;display:grid;place-items:center;width:50px;min-height:50px;padding:0;border-radius:50%;background:var(--chip);color:var(--white)}
 #bell-note{position:absolute;right:16px;top:100%;margin:0;padding:12px 18px;border-radius:22px;background:var(--chip);box-shadow:0 8px 24px #0009;font-size:16px}
 
@@ -70,4 +70,4 @@
   @keyframes slide{from{transform:translateX(-40px);opacity:0}}
 }
 @media (max-width:360px){#mascot{width:112px}#hi-cards{display:none!important}#views button{padding:0 15px}}
-@media (max-height:620px){:root{--bar:62px}#nav{border-radius:31px}#nav .i{width:36px;height:36px;padding:7px}#nav button{gap:3px}:is(#avatar,#f-avatar){width:50px;min-height:50px}}
+@media (max-height:620px){:root{--bar:62px}#nav{border-radius:31px}#nav .i{width:36px;height:36px;padding:7px}#nav button{gap:3px}#avatar{width:50px;min-height:50px}}

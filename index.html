@@ -374,24 +374,28 @@ button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 </main>
 <!-- Card 3: Fiverr Manager. fiverr.js draws it -->
 <main id="fiverr" hidden>
-  <div class="screen">
-    <header>
-      <span id="f-avatar"></span>
-      <a class="m-icon" href="https://www.fiverr.com/inbox" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Fiverr inbox</span></a>
-      <button class="m-icon go-home" type="button"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
-    </header>
-    <p id="f-note" role="status"></p>
-    <div class="scroll" id="f-scroll">
-      <h1 class="big">Fiverr</h1>
+  <p id="f-note" role="status"></p>
+  <div class="scroll" id="f-scroll">
+    <section id="f-top">
+      <div class="f-pills">
+        <button type="button" id="f-menu" aria-label="Menu" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <button type="button" class="go-home" id="f-avatar" aria-label="Home"></button>
+      </div>
+      <div class="f-pills">
+        <h1 id="f-title"></h1>
+        <a href="https://www.fiverr.com/inbox" target="_blank" rel="noopener noreferrer" aria-label="Open Fiverr inbox"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></a>
+      </div>
       <div class="chips" id="f-views" role="group" aria-label="Show"></div>
-      <div id="f-body"></div>
-    </div>
+      <div id="f-balance"></div>
+    </section>
+    <div id="f-body"></div>
   </div>
   <dialog id="f-sheet"></dialog>
 </main>
 <script src="images.js"></script>
 <script src="agent.js"></script>
 <script src="spotify.js"></script>
+<script src="fiverr-data.js"></script>
 <script src="fiverr.js"></script>
 <script src="hub.js"></script>
 <script src="home.js"></script>

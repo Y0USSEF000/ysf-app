@@ -58,7 +58,7 @@ window.openHub = () => {
 for (const b of document.querySelectorAll('.go-home')) b.onclick = () => window.go('home');
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => window.go(b.dataset.go);
 $('menu-new').onclick = () => { window.go('cards'); newConcept(); };
-$('open-menu').onclick = () => $('menu').showModal();
+$('open-menu').onclick = $('f-menu').onclick = () => $('menu').showModal();
 $('close-menu').onclick = () => $('menu').close();
 $('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); };
 }
