@@ -15,6 +15,7 @@
 #nav .i{width:40px;height:40px;padding:9px;border-radius:50%;stroke-width:1.8}
 #nav [aria-current]{font-weight:700}
 #nav [aria-current] .i{background:var(--lime);color:var(--ink)}
+@media (max-width:400px){#nav{left:10px;right:10px}#nav button{letter-spacing:-.02em}}@media (max-width:360px){#nav{padding:0 5px}}   /* five buttons on a small iPhone */
 .typing #nav span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Header */
