@@ -8,6 +8,7 @@ const CARDS = [
   { id: 'chat', icon: 'chat', name: 'AI Chat', line: 'Ask yssf anything' },
   { id: 'spotify', icon: 'music', name: 'Spotify Manager', line: 'Your songs and playlists' },
   { id: 'fiverr', icon: 'fiverr', name: 'Fiverr Manager', line: 'Your gig, day by day' },
+  { id: 'chess', icon: 'chess', name: 'Chess Coach', line: 'Learn from your games' },
 ];
 // Every place: the <main> it is in, and the button of the bottom bar that lights up
 const PLACES = {
@@ -17,6 +18,7 @@ const PLACES = {
   chats: { page: 'app', open: () => window.openAgent({ screen: 'list' }) },
   settings: { page: 'app', open: more => window.openAgent({ screen: 'settings', ...more }) },
   fiverr: { page: 'fiverr', open: more => window.openFiverr(more) },
+  chess: { page: 'coach', bar: 'home', open: () => window.openCoach() },
   spotify: { page: 'music', open: again => window.openMusic(again) },
 };
 const LEAVE = { app: () => window.leaveAgent(), music: () => window.leaveMusic() };   // these keep what is open and typed

@@ -5,7 +5,7 @@
 :root.strip{--under:10px}
 :root.typing{--bar:52px;--under:6px}
 :root.tight{--nav:0px}
-#dash,#hub,#app,#music,#fiverr{position:fixed;inset:var(--top,0px) 0 auto;height:var(--vh,100%);padding-bottom:var(--nav)}
+#dash,#hub,#app,#music,#fiverr,#coach{position:fixed;inset:var(--top,0px) 0 auto;height:var(--vh,100%);padding-bottom:var(--nav)}
 #dash{background:var(--back);font:400 16px/1.45 var(--ui)}
 
 /* Floating bar: the open part has a lime circle */
@@ -65,7 +65,7 @@
 #menu div button{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 14px;border-radius:27px;background:none;color:var(--white);font:500 18px/1 var(--ui)}
 #menu div button:hover{background:#ffffff0d}
 @media (prefers-reduced-motion:no-preference){
-  :is(#dash,#hub,#app,#music,#fiverr):not([hidden]){animation:come .18s ease-out}
+  :is(#dash,#hub,#app,#music,#fiverr,#coach):not([hidden]){animation:come .18s ease-out}
   #menu[open]{animation:slide .2s ease-out}
   @keyframes come{from{opacity:0}}
   @keyframes slide{from{transform:translateX(-40px);opacity:0}}
