@@ -121,7 +121,7 @@ function you() {
   const record = (id, name) => { const s = stats[id], all = s.win + s.draw + s.loss; if (!all) return ''; return el('div', { className: 'm-bar' }, el('p', {}, el('b', { textContent: name }), el('span', { textContent: `${Math.round(s.win / all * 100)}% won` })), el('div', { className: 'c-wdl', ariaHidden: 'true' }, ...['win', 'draw', 'loss'].filter(k => s[k]).map(k => { const i = el('i', { className: 'c-' + k }); i.style.flexGrow = s[k]; return i; })), el('small', { textContent: `${s.win} won, ${s.draw} draw, ${s.loss} lost` })); };
   return [el('section', { className: 'hero', id: 'c-hero' }, el('div', {}, el('small', { textContent: 'Chess.com' + (p.title ? ' · ' + p.title : '') }), el('h2', { textContent: p.name || me.user }), el('p', { textContent: [p.full, land(p.country)].filter(Boolean).join(' · ') || 'Connected' })), photo || el('span', { className: 'm-art' }, icon('chess'))),
     again(), loading(), title('Ratings'), have.length ? card(...have.map(x => bar(...x))) : card(soft(me.stats ? 'Chess.com shows no ratings for you yet.' : 'Your ratings come here.')),
-    have.length > 0 && title('Won, draw, lost'), have.length > 0 && card(...have.map(x => record(...x))), title('Last games', games.length > 0 && el('button', { type: 'button', textContent: 'See all', onclick: () => turn('games') })), games.length ? rows(games.slice(0, 3)) : !busy && card(soft('No games in the last two months that you played.')),
+    have.length > 0 && title('Won, draw, lost'), have.length > 0 && card(el('p', { className: 'c-legend' }, ...[['win', 'Won'], ['draw', 'Draw'], ['loss', 'Lost']].map(([k, name]) => el('span', {}, el('i', { className: 'c-' + k }), name))), ...have.map(x => record(...x))), title('Last games', games.length > 0 && el('button', { type: 'button', textContent: 'See all', onclick: () => turn('games') })), games.length ? rows(games.slice(0, 3)) : !busy && card(soft('No games in the last two months that you played.')),
     me.at && soft(`Updated ${date(me.at / 1000)}, ${new Date(me.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Chess.com can be some hours behind.`)];
 }
 const rows = list => el('div', { className: 'rows c-games' }, ...list.map(g => el('button', { type: 'button', onclick: () => show(g) }, el('span', { className: 'c-end c-' + (g.result || 'draw'), textContent: { win: 'Won', draw: 'Draw', loss: 'Lost' }[g.result] || '?' }),
@@ -153,28 +153,51 @@ function advice(list) {
     soft(`${small ? 'Only small mistakes (inaccuracies)' : 'Mistakes and blunders'} in ${of}.${hurry ? ` ${hurry} of ${bad} with little time left.` : ''}${n < 5 ? ' Analyse 5 games or more for a better picture.' : ''}`)),
     card(el('small', { className: 'c-tag', textContent: 'Your training' }), el('ol', { className: 'c-list' }, ...todo.map(t => el('li', { textContent: t }))))];
 }
+const PIECES = [
+  ['k', 'King', 'The king is the tallest piece, with a cross on top. The whole game is about it: when your king is attacked and can\'t escape, that is checkmate and you lose.', 'One square in any direction. One time in the game it can castle: it goes two squares to the side, and the rook jumps over it.', 'No points, because you can never lose it.', 'Castle early. In the endgame, bring your king to the center.'],
+  ['q', 'Queen', 'The queen wears a crown and is your strongest piece. She does the work of a rook and a bishop together.', 'Any number of squares: straight or diagonal.', '9 points.', "Don't bring her out too soon. Your opponent attacks her and wins time."],
+  ['r', 'Rook', 'The rook looks like a tower. It starts in the corner and becomes strong later, when lines are open.', 'Any number of squares: forward, back or to the side.', '5 points.', 'Put it on a line without pawns.'],
+  ['b', 'Bishop', 'The bishop has a cut in its top. You have two, and each one stays on its own color for the whole game.', 'Any number of squares, only diagonal.', '3 points.', 'Keep both bishops when the board is open: together they reach every color.'],
+  ['n', 'Knight', 'The knight is the horse. It is the only piece that can jump over others.', 'An L: two squares one way, then one square to the side.', '3 points.', 'Bring it near the center. On the edge it reaches only half as many squares.'],
+  ['p', 'Pawn', 'The pawn is the smallest piece, and you have eight. If it reaches the last row, it becomes a queen or another piece.', 'One square forward, or two on its first move. It takes one square diagonal.', '1 point.', "Pawns can't go back, so think before you push one."]];
+let shown = 'k';
+function gallery() {
+  if (!set) { art().then(() => { if (view === 'learn' && !game && !retry) draw(); }, () => {}); return el('div'); }
+  const text = el('div', { id: 'c-about' }), row = el('div', { id: 'c-gallery', role: 'group', ariaLabel: 'Pieces' });
+  const pick = (id, move) => {
+    shown = id; const [, name, about, how, value, tip] = PIECES.find(p => p[0] === id);
+    for (const b of row.children) b.ariaPressed = String(b.value === id);
+    text.replaceChildren(el('h3', { textContent: `About the ${name.toLowerCase()}` }), el('p', { textContent: about }), ...[['How it moves', how], ['Value', value], ['Tip', tip]].map(([t, line]) => el('p', {}, el('b', { textContent: t }), line)));
+    if (move) { const b = row.querySelector(`[value=${id}]`); row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: move === 'soft' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); }
+  };
+  row.append(...PIECES.map(([id, name]) => el('button', { type: 'button', value: id, onclick: () => pick(id, 'soft') }, el('span', { textContent: name }), set.piece('w', id))));
+  row.onscroll = () => { clearTimeout(row.late); row.late = setTimeout(() => { if (!row.isConnected) return; const mid = row.scrollLeft + row.clientWidth / 2, near = [...row.children].sort((a, b) => Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) - Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid))[0]; if (near.value !== shown) pick(near.value); }, 90); };
+  pick(shown); setTimeout(() => pick(shown, 'now'));
+  return el('section', {}, row, text);
+}
 const LEARN = [['Opening', ['Put a pawn in the center: e4, d4, e5 or d5.', 'Bring out knights and bishops first. Move each piece one time.', 'Castle early, so your king is safe.', "Don't bring the queen out too soon."]],
   ['Tactics', ['Fork: one piece attacks two pieces at the same time.', "Pin: a piece can't move, because a bigger piece is behind it.", 'Skewer: the big piece is in front. It must move, and you take the one behind.', 'Back rank: a king behind its own pawns can be mated on the last row. Give it a small window (h3 or h6).']],
   ['Before each move', ['What does the last move of my opponent want?', 'Look at checks, captures and threats, for both sides.', 'Is my piece safe on its new square?']],
   ['Endgame', ['The king is strong now: bring it to the center.', 'Push a pawn that no enemy pawn can stop.', 'Put rooks behind passed pawns.']]];
 const BOOKS = [['Logical Chess: Move by Move', 'Irving Chernev', 'explains every move of whole games. A good first book.'], ['My System', 'Aron Nimzowitsch', 'the classic about plans and strong squares.'], ["Silman's Complete Endgame Course", 'Jeremy Silman', 'endgames in the order of your level.']];
-const learn = () => [...LEARN.map(([name, lines]) => card(el('h3', { textContent: name }), el('ul', { className: 'c-list' }, ...lines.map(t => el('li', { textContent: t }))))), title('Famous books'), card(...BOOKS.map(([name, by, line]) => el('p', {}, el('b', { textContent: name }), ` by ${by}: ${line}`)), soft('The rules above are in our own words. The app has no text from these books.')), limits(),
-  card(el('h3', { textContent: 'Thanks to' }), el('p', { className: 'm-soft' }, 'Engine: Stockfish 19 Lite (Stockfish.js, © Chess.com, and the Stockfish authors), free software under the ', a('GPL 3 license', 'chess/GPL-3.0.txt'), '. ', a('Source code', 'https://github.com/nmrugg/stockfish.js'), '. Rules: chess.js by Jeff Hlywa (BSD). Pieces: Colin M.L. Burnett (GPL). Openings: Lichess (public domain). ', a('All licenses', 'https://github.com/Y0USSEF000/ysf-app/tree/main/chess'), '. This app is not made by Chess.com.'))];
+const learn = () => [gallery(), title('Good rules'), ...LEARN.map(([name, lines]) => card(el('h3', { textContent: name }), el('ul', { className: 'c-list' }, ...lines.map(t => el('li', { textContent: t }))))), title('Famous books'), card(...BOOKS.map(([name, by, line]) => el('p', {}, el('b', { textContent: name }), ` by ${by}: ${line}`)), soft('The rules above are in our own words. The app has no text from these books.')), limits(),
+  card(el('h3', { textContent: 'Thanks to' }), el('p', { className: 'm-soft' }, 'Engine: Stockfish 19 Lite (Stockfish.js, © Chess.com, and the Stockfish authors), free software under the ', a('GPL 3 license', 'chess/GPL-3.0.txt'), '. ', a('Source code', 'https://github.com/nmrugg/stockfish.js'), '. Rules: chess.js by Jeff Hlywa (BSD). Pieces: drawn for this app. Openings: Lichess (public domain). ', a('All licenses', 'https://github.com/Y0USSEF000/ysf-app/tree/main/chess'), '. This app is not made by Chess.com.'))];
 const a = (text, href) => el('a', { textContent: text, href, target: '_blank', rel: 'noopener noreferrer' });
 
 // ---- the board ----
-let pieces;
-async function ready() { const [, art] = await Promise.all([think(), import('./chess/pieces.js')]); pieces ??= Object.fromEntries(Object.entries(art.PIECES).map(([k, svg]) => [k, new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement])); }
+let set;
+async function art() { set ??= await import('./chess/set.js'); set.light(); }
+const ready = () => Promise.all([think(), art()]);
+const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const FILES = 'abcdefgh';
 function board({ fen, side, last, arrows = [], tap, chosen, dots = [], label }) {
   const at = {}; fen.split(' ')[0].split('/').forEach((row, r) => { let f = 0; for (const c of row) if (c > '0' && c < '9') f += +c; else at[FILES[f++] + (8 - r)] = (c === c.toUpperCase() ? 'w' : 'b') + c.toLowerCase(); });
   const box = el('div', { className: 'c-board', role: tap ? 'group' : 'img', ariaLabel: label || 'Chess board' }), files = side === 'w' ? [...FILES] : [...FILES].reverse(), ranks = side === 'w' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
-  for (const [y, rank] of ranks.entries()) for (const [x, file] of files.entries()) {
+  for (const rank of ranks) for (const file of files) {
     const square = file + rank, cell = el(tap ? 'button' : 'div', { className: (FILES.indexOf(file) + rank) % 2 ? 'c-light' : 'c-dark' });
-    if (tap) { cell.type = 'button'; cell.value = square; cell.ariaLabel = square + (at[square] ? ' ' + ({ w: 'white ', b: 'black ' })[at[square][0]] + { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[at[square][1]] : ''); cell.onclick = () => tap(square); }
+    if (tap) { cell.type = 'button'; cell.value = square; cell.ariaLabel = square + (at[square] ? ' ' + ({ w: 'white ', b: 'black ' })[at[square][0]] + NAMES[at[square][1]] : ''); cell.onclick = () => tap(square); }
     if (last?.includes(square)) cell.classList.add('c-last'); if (chosen === square) cell.classList.add('c-chosen'); if (dots.includes(square)) cell.classList.add('c-dot');
-    if (!x) cell.dataset.rank = rank; if (y === 7) cell.dataset.file = file;
-    if (at[square]) { const p = pieces[at[square]].cloneNode(true); p.setAttribute('aria-hidden', 'true'); cell.append(p); }
+    if (at[square]) cell.append(set.piece(...at[square]));
     box.append(cell);
   }
   if (arrows.length) {
@@ -185,7 +208,8 @@ function board({ fen, side, last, arrows = [], tap, chosen, dots = [], label }) 
     }
     box.append(svg);
   }
-  return box;
+  const edge = (list, where) => el('div', { className: 'c-edge c-' + where, ariaHidden: 'true' }, ...list.map(t => el('span', { textContent: t })));
+  return el('div', { className: 'c-frame' }, edge(files.map(f => f.toUpperCase()), 'top'), edge(ranks, 'left'), box, edge(ranks, 'right'), edge(files.map(f => f.toUpperCase()), 'bottom'));
 }
 const turnOf = ply => Math.floor(ply / 2) + 1, moveName = (ply, san) => `${turnOf(ply)}${ply % 2 ? '...' : '.'} ${san}`;
 
@@ -219,10 +243,10 @@ function stop() { work = null; engine?.end(); engine = null; }
 let game = null, retry = null, work = null, pace = 'quick';   // game: { g, moves, clocks, ply, flip, wrong }
 async function show(g, ply) {
   if (work && work.url !== g.url) stop();
-  retry = null; game = { g, moves: [], clocks: [], ply: 0 }; draw(); $('c-scroll').scrollTop = 0;
+  tell(''); retry = null; game = { g, moves: [], clocks: [], ply: 0 }; draw(); $('c-scroll').scrollTop = 0;
   try {
     await ready(); const read = brain.readGame(g.pgn || ''); if (game?.g !== g) return;
-    Object.assign(game, read, { start: read.moves[0]?.before || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' }); game.ply = ply ?? game.moves.length;
+    Object.assign(game, read, { start: read.moves[0]?.before || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' }); game.ply = ply ?? game.moves.length; face(g.foe);
   } catch { if (game?.g !== g) return; game.wrong = navigator.onLine ? "I can't read the moves of this game." : 'Open a game one time with internet first, then it works offline too.'; }
   draw();
 }
@@ -254,19 +278,38 @@ async function analyse() {
 }
 function progress() { const bar = $('c-progress'); if (!bar || !work) return; bar.querySelector('p').textContent = work.text || `Looking at move ${Math.ceil(work.now / 2)} of ${Math.ceil((work.all - 1) / 2)}`; bar.querySelector('i').style.width = work.now / work.all * 100 + '%'; }
 
-const MARK = { inaccuracy: '?!', mistake: '?', blunder: '??' };
-function table() {   // the board with the players, the score bar and the buttons
-  const { g, moves, clocks, ply } = game, r = reviews.get(g.url), side = game.flip ? (g.side === 'w' ? 'b' : 'w') : g.side, last = moves[ply - 1], slip = r && [...r.mine, ...r.turns].find(s => s.ply === ply), was = r && [...r.mine, ...r.turns].find(s => s.ply === ply - 1), score = r?.scores[ply];
-  const clock = c => { const i = ply - 1 - ((moves[ply - 1]?.color ?? 'b') === c ? 0 : 1), s = clocks[i]; return s == null || g.speed === 'daily' ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
-  const who = c => el('p', { className: 'c-who' }, el('b', { textContent: c === g.side ? me.player?.name || me.user : g.foe }), el('span', { textContent: c === g.side ? g.rating ?? '' : g.foeRating ?? '' }), el('time', { textContent: clock(c) }));
-  const go = n => { game.ply = Math.max(0, Math.min(moves.length, n)); redraw(); }, press = (text, name, n) => Object.assign(button(text, name, () => go(n), 'm-icon'), { disabled: n < 0 || n > moves.length || n === ply });
-  const white = r && brain.chance(score, 'w'), bar = el('i'); if (r) bar.style.height = (side === 'w' ? white : 100 - white) + '%';
-  const text = !last ? 'Start of the game' : moveName(ply - 1, last.san) + (r && MARK[r.marks[ply - 1]] ? ` ${brain.MARKS[r.marks[ply - 1]]}${was ? `. Better: ${was.bestSan}` : ''}` : r ? ` ${brain.MARKS[r.marks[ply - 1]]}` : '');
-  return el('div', { id: 'c-table' }, who(side === 'w' ? 'b' : 'w'), el('div', { className: 'c-play' }, r && el('div', { className: 'c-eval' + (side === 'w' ? '' : ' c-turned'), role: 'img', ariaLabel: 'Engine: ' + brain.say(score, g.side) }, bar), board({ fen: fenAt(ply), side, last: last && [last.from, last.to], arrows: was ? [[was.best, 'c-green']] : [], label: `Board after ${last ? moveName(ply - 1, last.san) : 'the start'}` })), who(side),
-    el('p', { id: 'c-now', role: 'status' }, el('b', { textContent: text }), r && el('span', { textContent: brain.say(score, g.side) })),
-    el('div', { className: 'c-keys' }, press('First move', 'first', 0), press('Move back', 'back', ply - 1), press('Next move', 'go', ply + 1), press('Last move', 'last', moves.length), button('Turn the board', 'flip', () => { game.flip = !game.flip; redraw(); }, 'm-icon')));
+// The two players, with the result between them
+const faces = new Map();   // photos of the opponents, asked one time while the app is open
+async function face(name) {
+  if (faces.has(name)) return; faces.set(name, '');
+  try { const { avatar } = person(await ask('player/' + encodeURIComponent(name.toLowerCase()))); faces.set(name, avatar); } catch { return; }
+  if (faces.get(name) && game?.g.foe === name) $('c-players')?.replaceWith(players());
 }
-function redraw() { $('c-table').replaceWith(table()); const now = $('c-moves')?.querySelector(`[value="${game.ply}"]`); for (const b of $('c-moves')?.querySelectorAll('[aria-current]') || []) b.removeAttribute('aria-current'); if (now) { now.setAttribute('aria-current', 'true'); $('c-moves').scrollTop = now.offsetTop - $('c-moves').clientHeight / 2; } const dot = $('c-graph')?.querySelector('line'); if (dot) for (const k of ['x1', 'x2']) dot.setAttribute(k, game.ply / game.moves.length * 100); }
+function players() {
+  const { g } = game;
+  const one = (name, rating, src, color) => el('div', { className: 'c-face' }, el('span', { className: 'c-pic', ariaHidden: 'true' }, name[0].toUpperCase(), src && el('img', { src, alt: '', referrerPolicy: 'no-referrer', onerror: e => e.target.remove() })), el('b', { textContent: name }), el('small', { textContent: `${rating ?? '?'} · ${color === 'w' ? 'White' : 'Black'}` }));
+  return el('div', { id: 'c-players' }, one(me.player?.name || me.user, g.rating, me.player?.avatar, g.side), el('div', { className: 'c-middle' }, el('b', { className: 'c-ring c-' + (g.result || 'draw'), textContent: { win: 'Won', draw: 'Draw', loss: 'Lost' }[g.result] || '?' }), el('span', { textContent: g.speed })), one(g.foe, g.foeRating, faces.get(g.foe), g.side === 'w' ? 'b' : 'w'));
+}
+const clock = c => { const s = game.clocks[game.ply - 1 - ((game.moves[game.ply - 1]?.color ?? 'b') === c ? 0 : 1)]; return s == null || game.g.speed === 'daily' ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+function taken(color) {   // the pieces this side has taken until now, and its clock
+  const list = game.moves.slice(0, game.ply).filter(m => m.captured && m.color === color).map(m => m.captured).sort((a, b) => 'qrbnp'.indexOf(a) - 'qrbnp'.indexOf(b));
+  return el('div', { className: 'c-side' }, el('div', { className: 'c-taken', role: 'img', ariaLabel: `${color === game.g.side ? 'You' : 'Your opponent'} took: ${list.map(k => NAMES[k]).join(', ') || 'nothing'}` }, ...list.map(k => set.piece(color === 'w' ? 'b' : 'w', k))), el('time', { textContent: clock(color) }));
+}
+const MARK = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+function table() {   // the board with the taken pieces, the score bar and the buttons
+  const { g, moves, ply } = game, r = reviews.get(g.url), side = game.flip ? (g.side === 'w' ? 'b' : 'w') : g.side, last = moves[ply - 1], was = r && [...r.mine, ...r.turns].find(s => s.ply === ply - 1), score = r?.scores[ply];
+  const go = n => { game.ply = Math.max(0, Math.min(moves.length, n)); redraw(); }, press = (text, name, n) => Object.assign(button(text, name, () => go(n), 'm-icon'), { disabled: n < 0 || n > moves.length || n === ply });
+  const bar = el('i'); if (r) bar.style.width = brain.chance(score, g.side) + '%';
+  const text = !last ? 'Start of the game' : moveName(ply - 1, last.san) + (r && MARK[r.marks[ply - 1]] ? ` ${brain.MARKS[r.marks[ply - 1]]}${was ? `. Better: ${was.bestSan}` : ''}` : r ? ` ${brain.MARKS[r.marks[ply - 1]]}` : '');
+  const round = (label, name, onclick, className = '') => button(label, name, onclick, 'c-round ' + className), next = ply < moves.length;
+  return el('div', { id: 'c-table' }, taken(side === 'w' ? 'b' : 'w'), board({ fen: fenAt(ply), side, last: last && [last.from, last.to], arrows: was ? [[was.best, 'c-green']] : [], label: `Board after ${last ? moveName(ply - 1, last.san) : 'the start'}` }), taken(side),
+    r && el('div', { className: 'c-eval', role: 'img', ariaLabel: 'Engine: ' + brain.say(score, g.side) }, bar),
+    el('div', { className: 'c-keys' }, Object.assign(round('Back', 'back', () => go(ply - 1)), { disabled: !ply }), Object.assign(round('Next', 'go', () => go(ply + 1), 'c-main'), { disabled: !next }),
+      round('Analyse', 'spark', () => { const no = refuse(g); if (no) return tell(no); game.wrong = ''; analyse(); ($('c-progress') || $('c-run'))?.scrollIntoView({ block: 'center' }); }),
+      round('Retry', 'again', () => { if (r?.mine[0]) practise(r, r.mine[0]); else tell(r ? 'No mistake to retry in this game.' : 'Press Analyse first. Then you can retry your mistake.'); }), round('Flip', 'flip', () => { game.flip = !game.flip; redraw(); })),
+    el('div', { className: 'c-line' }, press('First move', 'first', 0), el('p', { id: 'c-now', role: 'status' }, el('b', { textContent: text }), r && el('span', { textContent: brain.say(score, g.side) })), press('Last move', 'last', moves.length)));
+}
+function redraw() { const at = document.activeElement?.closest?.('#c-table') && document.activeElement.textContent; $('c-table').replaceWith(table()); if (at) [...$('c-table').querySelectorAll('button')].find(b => b.textContent === at)?.focus({ preventScroll: true }); const now = $('c-moves')?.querySelector(`[value="${game.ply}"]`); for (const b of $('c-moves')?.querySelectorAll('[aria-current]') || []) b.removeAttribute('aria-current'); if (now) { now.setAttribute('aria-current', 'true'); $('c-moves').scrollTop = now.offsetTop - $('c-moves').clientHeight / 2; } const dot = $('c-graph')?.querySelector('line'); if (dot) for (const k of ['x1', 'x2']) dot.setAttribute(k, game.ply / game.moves.length * 100); }
 const jump = ply => { game.ply = ply; redraw(); $('c-table').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 function graph(r) {
   const n = r.scores.length - 1, make = (tag, props) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in props) e.setAttribute(k, props[k]); return e; }, y = i => 100 - brain.chance(r.scores[i], r.side), path = r.scores.map((_, i) => `L${i / n * 100} ${y(i)}`).join('');
@@ -283,14 +326,14 @@ function worst(r) {
 }
 function oneGame() {
   const { g, moves, wrong } = game, r = reviews.get(g.url);
-  const head = el('p', { className: 'm-soft' }, `${{ win: 'You won', draw: 'Draw', loss: 'You lost' }[g.result] || 'No result'}${g.how ? ` by ${g.how}` : ''} · ${g.speed} · ${date(g.end)}`);
+  const head = el('p', { className: 'm-soft c-how' }, `${{ win: 'You won', draw: 'Draw', loss: 'You lost' }[g.result] || 'No result'}${g.how ? ` by ${g.how}` : ''} · ${g.end ? date(g.end) : ''}`);
   if (!moves.length) return [head, wrong ? el('p', { className: 'm-error-text', role: 'alert', textContent: wrong }) : el('p', { className: 'c-busy', textContent: 'Opening the game...' })];
   const no = refuse(g), doing = work?.url === g.url, start = r && (r.known >= moves.length ? 'The whole game is in our opening list.' : r.known ? `Known moves until ${moveName(r.known - 1, moves[r.known - 1].san)}. Then ${moves[r.known].color === g.side ? 'you' : 'your opponent'} played ${moveName(r.known, moves[r.known].san)}, which is not in our list.` : 'The first move is not in our opening list.');
-  const run = card(el('h3', { textContent: r ? 'Analyse again' : 'Find your mistakes' }), wrong && el('p', { className: 'm-error-text', role: 'alert', textContent: wrong }), no ? soft(no) : doing ? el('div', { id: 'c-progress' }, el('div', { className: 'm-bar' }, el('p', { role: 'status' }), el('div', {}, el('i')))) : chips(Object.entries(SPEED).map(([id, [name]]) => [id, name]), pace, id => { pace = id; draw(); }, 'Speed'),
+  const run = card(el('h3', { id: 'c-run', textContent: r ? 'Analyse again' : 'Find your mistakes' }), wrong && el('p', { className: 'm-error-text', role: 'alert', textContent: wrong }), no ? soft(no) : doing ? el('div', { id: 'c-progress' }, el('div', { className: 'm-bar' }, el('p', { role: 'status' }), el('div', {}, el('i')))) : chips(Object.entries(SPEED).map(([id, [name]]) => [id, name]), pace, id => { pace = id; draw(); }, 'Speed'),
     doing && button('Cancel', 'stop', () => { stop(); draw(); tell('Stopped.'); }, 'm-plain'), !no && !doing && soft(`About ${Math.max(5, Math.ceil(moves.length * SPEED[pace][1] / 5000) * 5)} seconds. Keep the app open.`), !no && !doing && button('Analyse', 'spark', () => { game.wrong = ''; analyse(); }, r ? 'm-plain' : 'm-main'));
   const text = el('div', { id: 'c-moves' }, ...moves.flatMap((m, i) => [(i % 2 === 0 || !i) && el('span', { textContent: turnOf(i) + '.' }), el('button', { type: 'button', value: i + 1, className: r ? 'c-m-' + r.marks[i] : '', textContent: m.san + (r && MARK[r.marks[i]] || ''), onclick: () => { game.ply = i + 1; redraw(); } })]).filter(Boolean));
   setTimeout(() => { if (game && $('c-table')) { redraw(); progress(); } });
-  return [head, table(), !r && run, r && el('div', { id: 'c-result' }), r && worst(r), r && graph(r),
+  return [players(), table(), head, !r && run, r && el('div', { id: 'c-result' }), r && worst(r), r && graph(r),
     r && card(el('h3', { textContent: 'Your moves' }), el('p', { className: 'c-score' }, el('b', { textContent: r.accuracy == null ? '–' : r.accuracy + '%' }), el('span', { textContent: 'accuracy, our estimate' })), el('div', { className: 'c-counts' }, ...Object.entries(brain.MARKS).map(([id, name]) => el('p', { className: 'c-m-' + id }, el('span', { textContent: name }), el('b', { textContent: r.counts[id] })))), g.accuracy != null && soft(`Chess.com says ${Math.round(g.accuracy)}%.`)),
     r && r.turns.length > 0 && title('Turning points'), r && r.turns.length > 0 && el('div', { className: 'rows', id: 'c-turns' }, ...r.turns.map(s => el('button', { type: 'button', onclick: () => jump(s.ply + 1) }, el('span', { className: 'c-end c-' + (s.mine ? 'loss' : 'win'), textContent: MARK[s.mark] }), el('span', {}, el('b', { textContent: `${s.mine ? 'You' : g.foe}: ${moveName(s.ply, s.san)}` }), `Better was ${s.bestSan}`), icon('go')))),
     ...(r ? advice([r]) : []), title('Opening'), card(el('b', { textContent: r?.opening || g.opening || 'No name found' }), soft(start || 'Analyse the game to see where it left the known moves.')), title('All moves'), card(text), r && run];
@@ -346,6 +389,7 @@ function back() {
 $('c-back').onclick = back;
 let started = false;
 window.openCoach = async () => {
+  art().then(() => { if (!$('c-far')) $('coach').prepend(el('div', { id: 'c-far', ariaHidden: 'true' }, ...['k', 'n', 'q', 'p'].map(k => set.piece('w', k)))); }, () => {});
   if (started || !me.user) return draw();
   started = true; draw();
   const ids = await store('reviews', 'readonly', s => s.getAll()); reviews = new Map((ids || []).map(r => [r.url, r]));

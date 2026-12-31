@@ -7,7 +7,7 @@
 .big{margin:0 0 16px;font:600 34px/1.15 var(--ui);letter-spacing:-.02em;overflow-wrap:anywhere}
 .i.thumb{width:56px;height:56px;padding:15px;border-radius:16px;color:var(--ink);stroke-width:1.8}
 .t-chat{background:linear-gradient(140deg,#e6c4f8,#b57be0)}.t-code{background:linear-gradient(140deg,#e6efa4,#b3c63f)}.t-freelance{background:linear-gradient(140deg,#fbcadd,#e27aa8)}
-.t-study{background:linear-gradient(140deg,#c5e2fb,#6fa9e2)}.t-ideas{background:linear-gradient(140deg,#ffe0c6,#f29a72)}.t-spotify{background:linear-gradient(140deg,#a5f3c0,#3fce77)}.t-fiverr{background:linear-gradient(140deg,#b9f5d6,#34c98a)}.t-chess{background:linear-gradient(140deg,#e3edc4,#8fb573)}.t-ai{background:linear-gradient(140deg,#fff,#c9bfe0)}
+.t-study{background:linear-gradient(140deg,#c5e2fb,#6fa9e2)}.t-ideas{background:linear-gradient(140deg,#ffe0c6,#f29a72)}.t-spotify{background:linear-gradient(140deg,#a5f3c0,#3fce77)}.t-fiverr{background:linear-gradient(140deg,#b9f5d6,#34c98a)}.t-chess{background:linear-gradient(140deg,#8f9bff,#4655ea)}.t-ai{background:linear-gradient(140deg,#fff,#c9bfe0)}
 .hero{display:flex;align-items:stretch;border-radius:30px;background:var(--lav);color:var(--ink);overflow:hidden}
 .hero>div{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 0 16px 20px}
 .hero :is(h2,h3){margin:0 0 6px;font:700 22px/1.2 var(--ui);color:var(--ink);overflow-wrap:anywhere}
