@@ -203,45 +203,117 @@ const size = p => (p.items || p.tracks)?.total;
 const playlistRow = p => row(p.images, 'list', p.name || 'Playlist', [size(p) != null && (size(p) === 1 ? '1 song' : `${size(p)} songs`), p.owner?.display_name && 'by ' + p.owner.display_name].filter(Boolean).join(' · '), () => go(box => songs(box, p), p.name || 'Playlist'), null, p);
 
 // ---- the first page ----
-const VIEWS = { all: 'All', favorites: 'Favorites', playlists: 'Playlists', top: 'Top' };
 const liked = box => list(box, pages('me/tracks'), x => x.track ? songRow(x.track) : '', 'You have no liked songs yet.');
-function greet(u) {
-  const plan = u.product && 'Plan: ' + u.product, fans = u.followers?.total != null && `${u.followers.total} followers`;
-  $('m-hi').textContent = `Hi, ${u.display_name || u.id || 'Youssef'}`; $('m-plan').textContent = [plan, fans].filter(Boolean).join(' · ');
-  $('m-avatar').replaceChildren(cover(u.images, 'you'));
-}
+// Spotify has favorites for three periods only. Each chip says what it really shows; "week" is counted here from the last plays
+const RANGES = {
+  all: ['All', 'long_term', "Favorites: about 1 year, the longest that Spotify gives."],
+  half: ['6 Months', 'medium_term', 'Favorites: about the last 6 months.'],
+  year: ['This Year', 'long_term', 'Favorites: about the last 12 months. Spotify has no calendar year, this is the closest.'],
+  month: ['Last 30 Days', 'short_term', 'Favorites: about the last 4 weeks.'],
+  week: ['Last 7 Days', '', 'Counted from your last plays. Spotify gives only the last 50.'] };
+const DAY = 864e5, midnight = (d, back = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const span = (a, b) => short(a) === short(b) ? short(b) : `${short(a)} to ${short(b)}`;
+const SINCE = { year: () => new Date(new Date().getFullYear(), 0, 1), month: () => new Date(Date.now() - 30 * DAY), week: () => new Date(Date.now() - 7 * DAY) };
+const head = (name, text, more, open) => el('div', { className: 'bar-title' }, el('h3', {}, icon(name), el('span', { textContent: text })), more && el('button', { type: 'button', textContent: more, ariaLabel: `${more}: ${text}`, onclick: open }));
+const panel = (...kids) => el('section', { className: 'm-card' }, ...kids), quiet = text => el('p', { className: 'm-soft', textContent: text });
+
 function overview(box) {
-  const here = stack.at(-1), part = el('div'), draw = view => {
-    here.view = view; turn++; part.replaceChildren();
-    if (view === 'all') everything(part);
-    else if (view === 'favorites') { part.append(words('h3', 'Liked songs')); liked(part); }
-    else if (view === 'playlists') { part.append(words('h3', 'My playlists')); playlists(part); }
-    else { part.append(words('h3', 'Favorite songs')); top(part, 'tracks'); }
-  };
-  here.view ??= 'all';
-  box.append(el('h1', { className: 'big', id: 'm-hi', dir: 'auto', textContent: 'Hi' }), el('p', { className: 'm-soft', id: 'm-plan' }), choice(VIEWS, here.view, draw), part);
-  if (who) greet(who);
-  draw(here.view);
-}
-function everything(box) {
-  const mine = turn, now = el('section', { className: 'hero', ariaLabel: 'Now playing' }, el('div', {}, loading())), some = el('div'), trouble = el('div');
+  const here = stack.at(-1), mine = turn, trouble = el('div'), rest = el('div'); here.range ??= 'all';
+  box.append(el('h1', { className: 'big', id: 'm-hi', textContent: 'Your Music Statistics' }), el('p', { className: 'm-soft', id: 'm-sub', textContent: 'Discover insights about your listening habits' }), trouble, rest);
   const load = async () => {   // the rest waits for the profile, so that one problem is said only once
-    try { greet(await profile()); } catch (e) { now.hidden = true; if (mine === turn) broken(trouble, e, load); return; }
-    if (mine !== turn) return;
-    now.hidden = false; playing(now, mine); few(some, mine);
+    const wait = loading(); rest.replaceChildren(wait);
+    try { const u = await profile(); $('m-avatar').replaceChildren(cover(u.images, 'you')); } catch (e) { rest.replaceChildren(shelf()); if (mine === turn) broken(trouble, e, load); return; }
+    if (mine === turn) statistics(rest, here, mine);
   };
+  if (who) $('m-avatar').replaceChildren(cover(who.images, 'you'));
+  load();
+}
+// Everything that was here before, one tap away
+function shelf() {
   const tile = (name, text, draw, title = text) => button(text, name, () => go(draw, title));
-  box.append(trouble, el('div', { className: 'm-deck' }, now, el('section', { className: 'hero lime' },
-    el('div', {}, words('h3', 'My music type'), el('p', { textContent: 'The years and artists in your favorite songs.' }), el('div', { className: 'acts' }, button('Open my music type', 'go', () => go(type, 'My music type'), 'go'))), el('span', { className: 'm-art' }, icon('chart')))),
-  some, words('h3', 'Your music'), el('div', { className: 'm-tiles' },
+  return el('div', {}, words('h3', 'Your music'), el('div', { className: 'm-tiles' },
     tile('heart', 'Favorite songs', b => top(b, 'tracks')), tile('you', 'Favorite artists', b => top(b, 'artists')),
     tile('chart', 'My music type', type), tile('pulse', 'Listening overview', listening, 'Listening'), tile('list', 'My playlists', playlists),
     tile('music', 'Liked songs', liked),
     tile('album', 'Saved albums', b => list(b, pages('me/albums'), x => x.album ? albumRow(x.album) : '', 'You have no saved albums yet.')),
-    tile('clock', 'Recently played', b => list(b, recent, x => x.track ? songRow(x.track, ago(x.played_at)) : '', 'Nothing here yet.')),
+    tile('clock', 'Recently played', played),
     tile('follow', 'Followed artists', b => list(b, followed, artistRow, "You don't follow any artists yet.")),
-    tile('find', 'Search', search)), el('p', { className: 'm-soft m-from', textContent: 'Music data and pictures come from Spotify. It no longer shows apps like this your plan or followers.' }));
-  load();
+    tile('find', 'Search', search)), el('p', { className: 'm-soft m-from', textContent: 'Music data and pictures come from Spotify. It gives apps no total hours, no number of streams and no growth, so they are not shown.' }));
+}
+const played = b => list(b, recent, x => x.track ? songRow(x.track, ago(x.played_at)) : '', 'Nothing here yet.');
+function statistics(box, here, mine) {
+  const spots = Object.fromEntries(['numbers', 'activity', 'donut', 'artists', 'songs'].map(k => [k, el('div')])), about = quiet(''), now = el('section', { className: 'hero', ariaLabel: 'Now playing' }, el('div', {}, loading())), some = el('div');
+  let asked = 0, last = null;
+  const plays = () => last ??= api('me/player/recently-played', { limit: 50 }).then(d => (d?.items || []).filter(x => x?.track && !isNaN(new Date(x.played_at))).map(x => ({ track: x.track, at: new Date(x.played_at) })).sort((a, b) => a.at - b.at), e => { last = null; throw e; });
+  const fill = async (name, work) => {   // each part loads alone, so that one can fail without the others
+    const id = asked, ok = () => mine === turn && (id === asked || name === 'activity'); spots[name].replaceChildren(panel(loading()));
+    try { const made = await work(); if (ok()) spots[name].replaceChildren(made); } catch (e) { if (ok()) { spots[name].replaceChildren(); broken(spots[name], e, () => fill(name, work)); } }
+  };
+  const draw = range => {
+    here.range = range; asked++; const [, period, text] = RANGES[range], week = range === 'week'; about.textContent = text;
+    const songs = () => api('me/top/tracks', { time_range: period, limit: 50 }).then(d => d.items.filter(Boolean)), artists = () => api('me/top/artists', { time_range: period, limit: 50 }).then(d => d.items.filter(Boolean));
+    const inWeek = async () => { const from = SINCE.week(); return (await plays()).filter(p => p.at >= from); };
+    fill('numbers', async () => numbers(await plays(), range));
+    fill('donut', async () => week ? donut((await inWeek()).map(p => p.track), [], 'plays of the last 7 days') : donut(await songs(), await artists(), 'favorite songs'));
+    fill('artists', async () => faces(week ? await weekArtists(await inWeek()) : (await artists()).slice(0, 5).map(a => [a]), () => week ? go(listening, 'Listening') : go(b => top(b, 'artists', period), 'Favorite artists'), week));
+    fill('songs', async () => {
+      const rows = week ? tally(await inWeek(), p => p.track.uri, p => p.track).slice(0, 5).map(([t, n]) => songRow(t, many(n, 'play'))) : (await songs()).slice(0, 5).map(t => songRow(t));
+      return panel(head('music', 'Your Top Tracks', 'See all', () => week ? go(played, 'Recently played') : go(b => top(b, 'tracks', period), 'Favorite songs')), ...(rows.length ? rows : [quiet(week ? 'No songs played in the last 7 days.' : 'Spotify has nothing for this period yet. Listen more and come back.')]));
+    });
+  };
+  box.replaceChildren(choice(Object.fromEntries(Object.entries(RANGES).map(([id, r]) => [id, r[0]])), here.range, draw), about, spots.numbers, spots.activity, spots.donut, spots.artists, spots.songs, now, some, shelf());
+  about.id = 'm-about'; fill('activity', async () => activity(await plays())); draw(here.range); playing(now, mine); few(some, mine);
+}
+function tally(list, key, pick) {   // [thing, how many], the biggest first
+  const n = new Map(); for (const x of list) { const k = key(x); if (!k) continue; const old = n.get(k); if (old) old[1]++; else n.set(k, [pick(x), 1]); }
+  return [...n.values()].sort((a, b) => b[1] - a[1]);
+}
+async function weekArtists(list) {   // the last plays have only names, so the photos are asked one by one
+  const best = tally(list, p => p.track.artists?.[0]?.id, p => p.track.artists[0]).slice(0, 5);
+  return Promise.all(best.map(async ([a, n]) => [await api('artists/' + encodeURIComponent(a.id)).catch(() => a), n]));
+}
+// The big card: only what can be counted from the last plays
+function numbers(all, range) {
+  const from = SINCE[range]?.(), list = from ? all.filter(p => p.at >= from) : all, minutes = list.reduce((n, p) => n + (p.track.duration_ms || 0), 0) / 60000;
+  const one = (name, value, text) => el('div', {}, el('span', { className: 'm-badge' }, icon(name)), el('b', { textContent: value }), el('small', { textContent: text }));
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 120 50'); svg.setAttribute('class', 'm-wave'); svg.setAttribute('aria-hidden', 'true');
+  const wave = document.createElementNS('http://www.w3.org/2000/svg', 'path'); wave.setAttribute('d', 'M0 50C14 50 14 36 30 36S44 40 52 24 72 22 80 20 92 4 102 4 114 12 120 14V50Z'); svg.append(wave);
+  const where = { year: 'since 1 January', month: 'in the last 30 days', week: 'in the last 7 days' }[range];
+  const about = !list.length ? `No plays ${where || 'yet'}.` : list.length === all.length ? `Your last ${many(list.length, 'play')}, ${span(list[0].at, list.at(-1).at)}.` : `Your ${many(list.length, 'play')} ${where}.`;
+  return el('section', { className: 'm-stats' }, el('div', { className: 'm-three' }, one('clock', minutes < 60 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} hrs`, 'Music time (est.)'), one('music', new Set(list.map(p => p.track.uri)).size.toLocaleString('en'), 'Different songs'), one('star', new Set(list.flatMap(p => p.track.artists?.map(a => a.id || a.name) || [])).size.toLocaleString('en'), 'Different artists')),
+    el('p', {}, el('b', { textContent: about }), list.length > 0 && ' Time is estimated as if each song played to the end.'), svg);
+}
+// Plays for each of the last 7 days. With 50 plays the days before the first one are unknown, so they get no point
+function activity(all) {
+  const top = head('chart', 'Listening Activity', 'See more', () => go(listening, 'Listening')), today = new Date(), days = Array.from({ length: 7 }, (_, i) => midnight(today, 6 - i));
+  const first = all.length >= 50 ? +midnight(all[0].at) : 0, rows = days.map(d => [d.toLocaleDateString('en-GB', { weekday: 'short' }), +d < first ? null : all.filter(p => +midnight(p.at) === +d).length]);
+  const known = rows.filter(r => r[1] != null), most = Math.max(0, ...known.map(r => r[1]));
+  if (!most) return panel(top, quiet(all.length ? `No plays in the last 7 days. Your last one was on ${short(all.at(-1).at)}.` : 'No plays yet. Listen to some music and come back.'));
+  const step = [1, 2, 5, 10, 20, 50].find(n => most / n <= 3) || 100, high = Math.ceil(most / step) * step, x = i => (i + .5) / 7 * 100, y = n => 100 - n / high * 100, points = rows.map((r, i) => r[1] == null ? null : [x(i), y(r[1])]).filter(Boolean), peak = rows.findIndex(r => r[1] === most);
+  const make = (tag, props) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in props) e.setAttribute(k, props[k]); return e; }, svg = make('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const line = points.slice(1).reduce((d, [a, b], i) => { const [c, e] = points[i], m = (a + c) / 2; return `${d}C${m} ${e} ${m} ${b} ${a} ${b}`; }, `M${points[0]}`);
+  svg.append(make('path', { class: 'm-area', d: `${line}L${points.at(-1)[0]} 100L${points[0][0]} 100Z` }), make('path', { class: 'm-curve', d: line }));
+  const plot = el('div', { className: 'm-plot' }, svg); for (let n = 0; n <= high; n += step) { const l = el('i', { className: 'm-grid' }); l.style.top = y(n) + '%'; l.append(el('span', { textContent: n })); plot.append(l); }
+  const drop = el('i', { className: 'm-drop' }); drop.style.left = x(peak) + '%'; drop.style.top = y(most) + '%'; plot.append(drop);
+  for (const [a, b] of points) { const dot = el('i', { className: 'm-dot' }); dot.style.left = a + '%'; dot.style.top = b + '%'; plot.append(dot); }
+  const tip = el('b', { className: 'm-tip', textContent: many(most, 'play') }); tip.style.left = Math.min(88, Math.max(12, x(peak))) + '%'; tip.style.top = y(most) + '%'; plot.append(tip);
+  const chart = el('div', { className: 'm-line', role: 'img', ariaLabel: 'Plays for each day. ' + rows.map(([d, n]) => `${d}: ${n ?? 'unknown'}`).join(', ') }, plot, el('div', { className: 'm-days' }, ...rows.map(([d, n]) => el('span', {}, d, el('b', { textContent: n ?? '–' })))));
+  return panel(top, chart, quiet(`Plays per day, last 7 days.${known.length < 7 ? ` Spotify gives only the last 50 plays, so days before ${short(all[0].at)} are unknown.` : ''}`));
+}
+// Genres when Spotify gives them; if not, the years of the songs, which are always real
+function donut(songs, artists, what) {
+  const genres = artists.flatMap(a => a.genres || []), years = songs.map(t => t.album?.release_date?.slice(0, 4)).filter(y => /^[12]\d{3}$/.test(y)), values = genres.length ? genres : years;
+  const top = head('pie', genres.length ? 'Music Genres' : 'Music Years', 'See more', () => go(type, 'My music type'));
+  if (!values.length) return panel(top, quiet('Nothing to draw for this period yet.'));
+  const all = count(values), parts = all.slice(0, all.length === 4 ? 4 : 3).map(([name, n]) => [name, n]), others = values.length - parts.reduce((n, p) => n + p[1], 0); if (others) parts.push(['Other', others]);
+  const percent = n => { const p = n / values.length * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; }, colors = parts.map(([name], i) => name === 'Other' ? 'var(--d-other)' : `var(--d-${i})`);
+  let at = 0; const ring = el('div', { className: 'm-ring' }, el('div', {}, el('b', { textContent: percent(parts[0][1]) }), el('span', { textContent: parts[0][0] })));
+  ring.style.background = `conic-gradient(${parts.map(([, n], i) => { const from = at; at += n / values.length * 100; return `${colors[i]} ${from}% ${at}%`; }).join(',')})`;
+  return panel(top, el('div', { className: 'm-donut' }, ring, el('ul', {}, ...parts.map(([name, n], i) => { const dot = el('i'); dot.style.background = colors[i]; return el('li', {}, dot, words('span', name), el('b', { textContent: percent(n) })); }))),
+    quiet(genres.length ? 'Counted from your favorite artists.' : `When your ${what === 'favorite songs' ? many(years.length, 'favorite song') : many(years.length, 'play') + ' of the last 7 days'} came out. Spotify gave no genres.`));
+}
+function faces(list, all, week) {
+  return panel(head('crown', 'Top Artists', 'See all', all), list.length ? el('div', { className: 'm-faces' }, ...list.map(([a, n], i) => el('button', { type: 'button', ariaLabel: `${i + 1}. ${a.name}${n ? ', ' + many(n, 'play') : ''}`, onclick: () => artistSheet(a) }, cover(a.images, 'you'), el('i', { textContent: i + 1 }), words('b', a.name), n && el('small', { textContent: many(n, 'play') })))) : quiet(week ? 'No artists played in the last 7 days.' : 'Spotify has nothing for this period yet. Listen more and come back.'));
 }
 // The first playlists, on the first page
 async function few(box, mine) {
@@ -285,7 +357,7 @@ async function playing(box, mine) {
 }
 
 // ---- favorites, music type and diagrams ----
-function top(box, kind) {
+function top(box, kind, first = 'short_term') {
   const chart = el('div'), rows = el('div');
   const draw = period => {
     turn++; chart.replaceChildren(); rows.replaceChildren();
@@ -296,7 +368,7 @@ function top(box, kind) {
       return got;
     }, kind === 'tracks' ? t => songRow(t) : artistRow, 'Spotify has nothing for this period yet. Listen more and come back.');
   };
-  box.append(choice(PERIODS, 'short_term', draw), chart, rows); draw('short_term');
+  box.append(choice(PERIODS, first, draw), chart, rows); draw(first);
 }
 function count(values) {   // [name, how many, percent], the biggest first
   const n = new Map(); for (const v of values) n.set(v, (n.get(v) || 0) + 1);
@@ -360,10 +432,9 @@ function listening(box) {
   part(async () => {
     const plays = ((await api('me/player/recently-played', { limit: 50 }))?.items || []).map(x => new Date(x.played_at)).filter(d => !isNaN(d)).sort((a, b) => a - b);   // 50 is the most that Spotify gives
     if (!plays.length) return [card('When you listen', 'Spotify has no recently played songs yet. Listen to some music and come back.')];
-    const day = (d, back = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), name = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), last = plays.at(-1), days = [];
+    const day = midnight, last = plays.at(-1), days = [];
     for (let i = 6; i >= 0; i--) { const d = day(last, i); if (days.length || +d >= +day(plays[0])) days.push([d.toLocaleDateString('en-GB', { weekday: 'short' }), plays.filter(p => +day(p) === +d).length]); }
     const shown = days.reduce((n, d) => n + d[1], 0), from = day(last, days.length - 1), hours = [0, 6, 12, 18].map(h => [`${h}–${h + 6} h`, plays.filter(p => Math.floor(p.getHours() / 6) * 6 === h).length]);
-    const span = (a, b) => name(a) === name(b) ? name(b) : `${name(a)} to ${name(b)}`;
     return [card('Songs by day', `Your last ${many(shown, 'played song')}, ${span(from, last)}. Spotify gives only the last 50.`, columns(days)),
       card('Songs by time of day', `Your last ${many(plays.length, 'played song')}, ${span(plays[0], last)}.`, columns(hours))];
   });
@@ -445,7 +516,7 @@ function newPlaylist(t) {
     confirm('Create this playlist?', `A private playlist "${name}" will be made in your Spotify account${t ? `, with "${t.name}" in it` : ''}.`, 'Yes, create it', 'check', async () => {
       made ??= await api('me/playlists', {}, { method: 'POST', body: { name, public: false } });
       if (t) try { await put(made, t); } catch (e) { throw new Trouble('The playlist is made, but the song was not added. ' + said(e) + ' Press Yes to add it.'); }
-      if (stack.at(-1).title === 'My playlists' || stack.at(-1).view === 'playlists') open();
+      if (stack.at(-1).title === 'My playlists') open();
     }, 'Playlist created.');
   } }, field, next));
   field.focus();
@@ -453,6 +524,8 @@ function newPlaylist(t) {
 
 // ---- account ----
 function account(box) {
+  const name = words('p', '', 'lead'); name.id = 'm-who'; box.append(name);
+  profile().then(u => { name.textContent = u.display_name || u.id || ''; }, () => {});
   const off = button('Disconnect Spotify', 'close', () => confirm('Disconnect Spotify?', 'The connection is deleted from this phone. Your music, playlists and likes stay in Spotify.', 'Yes, disconnect', 'check', async () => { forget(); setup(); }, ''), 'm-plain m-red');
   box.append(el('p', { textContent: 'Your connection is saved only on this phone. It is sent only to Spotify, and it is never in Share or Export. Spotify asks you to connect again after 180 days.' }),
     el('p', { className: 'm-soft', textContent: 'Never put another website under y0ussef000.github.io: it could read this connection.' }), off,

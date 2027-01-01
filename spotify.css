@@ -27,16 +27,34 @@
 .m-copyrow code,.m-long{flex:1;min-width:0;overflow-wrap:anywhere;font:15px/1.4 ui-monospace,Menlo,monospace;-webkit-user-select:all;user-select:all}
 #m-note{margin:0;padding:8px 16px;text-align:center;font-weight:700}#m-note:empty{display:none}
 
-/* First page */
+/* First page: music statistics, from the picture ysf sent on 2027-01-01. Purple and lavender here, Spotify's green stays in the other diagrams */
 #m-avatar{flex:none}#m-avatar .m-cover{width:58px;height:58px;border-radius:50%;background:var(--chip)}
-#m-plan:empty{display:none}#m-plan{margin:-10px 0 14px}
-#m-hi+#m-plan+.chips{margin-bottom:20px}
-/* Two big cards side by side; the next one looks in from the edge */
-.m-deck{display:flex;gap:12px;margin:0 -16px 24px;padding:0 16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;scrollbar-width:none;overscroll-behavior-x:contain}
-.m-deck::-webkit-scrollbar{display:none}
-.m-deck .hero{flex:0 0 calc(100% - 20px);min-height:222px;scroll-snap-align:start}
-.m-deck .hero[hidden]+.hero{flex-basis:100%}
-.hero.lime{background:var(--lime)}.hero.lime p{color:#2b3208}#music .hero.lime .go{background:#26300a}
+#music h1.big{margin:0 0 4px;font-size:30px;line-height:1.15}#music #m-sub{margin:0 0 16px;color:#e6e1ec}#music #m-about{margin:-6px 0 14px;color:#e6e1ec}
+.m-stats{position:relative;margin:0 0 18px;padding:20px 16px 18px;border-radius:30px;background:var(--lav);color:var(--ink);overflow:hidden}
+.m-three{display:grid;grid-template-columns:repeat(3,1fr)}.m-three>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding-left:12px}.m-three>div:first-child{padding-left:0}.m-three>div+div{border-left:1px solid #43115a59}
+.m-badge{display:grid;place-items:center;width:42px;height:42px;margin-bottom:10px;border-radius:50%;background:var(--plum);color:#e3bffa}.m-badge .i{width:22px;height:22px}.m-badge [href="#i-star"]{fill:currentColor}
+.m-three b{font-size:22px;font-weight:700;line-height:1.2;white-space:nowrap}.m-three small{font-size:14px;line-height:1.25;color:#2b1838}
+#music .m-stats p{position:relative;z-index:1;max-width:72%;margin:16px 0 0;font-size:14px;line-height:1.35;color:#2b1838}.m-stats p b{font-weight:700}
+.m-wave{position:absolute;right:0;bottom:0;width:30%;max-width:170px}.m-wave path{fill:var(--plum)}
+#music .m-card .bar-title{margin-bottom:12px}#music .bar-title h3 .i{flex:none;width:26px;height:26px;color:var(--lime);stroke-width:2.4}#music .bar-title h3 [href="#i-crown"]{fill:currentColor}#music .bar-title h3 [href="#i-music"]{color:#b65cf5}
+#music .bar-title h3{min-width:0;font-size:20px}#music .bar-title button{flex:none}
+.m-line{--line-color:#c27cf5;padding-top:30px}
+.m-plot{position:relative;height:150px;margin:0 0 8px 26px}.m-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.m-area{fill:#b65cf53d}.m-curve{fill:none;stroke:var(--line-color);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.m-grid{position:absolute;left:0;right:0;border-top:1px solid #ffffff1f}.m-grid span{position:absolute;right:calc(100% + 8px);top:-10px;color:var(--soft);font:400 14px/20px var(--ui)}
+.m-dot{position:absolute;width:12px;height:12px;margin:-6px;border:3px solid var(--line-color);border-radius:50%;background:#fff}
+.m-drop{position:absolute;bottom:0;border-left:1px dashed #ffffff8c}
+.m-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));padding:3px 10px;border:1px solid #ffffff8c;border-radius:10px;background:var(--card);font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap}
+.m-days{display:flex;margin:0 0 12px 26px}.m-days span{flex:1;min-width:0;color:var(--soft);font-size:14px;line-height:1.35;text-align:center}.m-days b{display:block;color:var(--white);font-weight:600}
+.m-donut{--d-0:#a32df0;--d-1:#dca9f7;--d-2:#c8d959;--d-3:#7fb4f5;--d-other:#574a63;display:flex;align-items:center;gap:20px;margin-bottom:12px}
+.m-ring{flex:none;display:grid;place-items:center;width:138px;height:138px;border-radius:50%}.m-ring div{display:flex;flex-direction:column;align-items:center;justify-content:center;width:92px;height:92px;border-radius:50%;background:var(--card);line-height:1.2;text-align:center}.m-ring b{font-size:24px}.m-ring span{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--soft)}
+.m-donut ul{flex:1;min-width:0;margin:0;padding:0;list-style:none}.m-donut li{display:flex;align-items:center;gap:10px;min-height:32px}.m-donut li i{flex:none;width:14px;height:14px;border-radius:50%}.m-donut li span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}.m-donut li b{font-weight:600;font-variant-numeric:tabular-nums}
+.m-faces{display:flex;gap:4px;margin:0 -18px 12px;padding:6px 18px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.m-faces::-webkit-scrollbar{display:none}
+#music .m-faces button{position:relative;flex:0 0 98px;flex-direction:column;justify-content:flex-start;gap:4px;min-height:0;padding:0;background:none;color:var(--white);font-size:14px;line-height:1.25}
+.m-faces .m-cover{width:80px;height:80px;margin-bottom:4px;border-radius:50%;background:var(--chip)}.m-faces .m-cover img{object-fit:cover}
+.m-faces i{position:absolute;left:6px;top:-2px;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--card);border-radius:50%;background:#9a2be6;color:#fff;font:700 14px/1 var(--ui)}
+.m-faces b{max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:600}.m-faces small{color:var(--soft);font-size:14px}
+#music .hero{min-height:200px;margin-bottom:24px}
 #music .hero h3{font-size:21px;font-weight:700}#music .hero h3 a{color:var(--ink);text-decoration:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .hero small{margin-bottom:6px;font-size:14px;font-weight:600}
 .hero .m-play+p{margin:8px 0 0}.hero .m-play+p:empty{display:none}
@@ -83,5 +101,5 @@
 .m-top h3{flex:1;min-width:0;overflow-wrap:anywhere}
 .m-two{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
 :is(#music,#fiverr,#coach) .m-two button{min-height:56px;margin:0 0 8px;font-size:18px}
-@media (max-width:360px){#m-title{font-size:21px}#music .m-tiles button{padding:12px;font-size:16px}#music .hero:has(.m-now) :is(small,h3,.m-by){margin-right:92px}.m-now .m-cover{width:80px;height:80px}.m-art{width:100px}}
+@media (max-width:360px){#m-title{font-size:21px}#music h1.big{font-size:27px}.m-three b{font-size:19px}.m-three>div{padding-left:8px}.m-stats{padding-inline:14px}.m-donut{gap:14px}.m-ring{width:116px;height:116px}.m-ring div{width:78px;height:78px}.m-ring b{font-size:21px}#music .m-tiles button{padding:12px;font-size:16px}#music .hero:has(.m-now) :is(small,h3,.m-by){margin-right:92px}.m-now .m-cover{width:80px;height:80px}.m-art{width:100px}}
 #music .m-open small{direction:ltr;text-align:left}
